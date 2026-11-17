@@ -1,0 +1,32 @@
+haiku	light	how many km is a mile?
+sonnet	light	Explain how prompt caching works in simple terms
+sonnet	light	Was ist der Unterschied zwischen GmbH und AG?
+haiku	light	Translate to English: Ich freue mich auf das Gespräch nächste Woche.
+sonnet	light	Give me 5 name ideas for a chat-free AI app
+sonnet	light	Write a short polite email declining a meeting on Friday
+sonnet	light	Is it better to learn Rust or Go first?
+haiku	light	Formuliere diesen Satz professioneller: ich hab keine zeit am montag
+haiku	light	What is the capital of Australia?
+sonnet	light	Summarize the plot of Hyperion in 3 sentences
+opus	full	Add a dark mode to AIUsageBar
+opus	full	Fix the build error in ~/Apps/Shrike
+sonnet	full	What's in my Downloads folder?
+haiku	light	Open Safari
+haiku	full	What's the weather in Berlin today?
+sonnet	full	Latest news about Anthropic
+opus	full	Rename all PDFs in ~/Documents/Personal to lowercase
+opus	full	Install ffmpeg with Homebrew
+sonnet	full	What's the current price of Bitcoin?
+opus	full	Lies meine Bewerbungsunterlagen und schreib ein Anschreiben für die BVVG
+opus	full	Create a new Python script that renames photos by date
+haiku	full	Check my git status in ~/Apps/Shrike and commit
+haiku	light	Wie spät ist es in Tokio gerade?
+opus	full	Search the web for Apple Foundation Models documentation
+opus	full	Why does my Swift app crash when the network request returns nil? Help me debug ~/Apps/Shrike
+opus	full	Design a database schema for a multi-tenant invoicing system with audit logs
+opus	full	Schreib mir ein Anschreiben für eine Stelle als Controller bei Siemens Energy
+sonnet	light	Compare the career paths of a controller vs. a consultant over 10 years
+haiku	light	What's 15% of 240?
+haiku	light	Rewrite this sentence more politely: send me the file now
+sonnet	light	Prove that the square root of 2 is irrational
+opus	full	Refactor the AppState.swift in ~/Apps/Shrike into smaller files

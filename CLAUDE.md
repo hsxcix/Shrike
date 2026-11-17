@@ -1,0 +1,51 @@
+# Shrike: notes for Claude
+
+Read this first for any Shrike task, and keep it up to date here.
+Design and history: ARCHITECTURE.md. Usage: README.md. Test tools: Tests/README.md.
+
+## What it is
+Chat-free macOS AI app: one input field, Apple Intelligence (on-device) routes each prompt
+(topic, earlier task cards as context, lane, Claude model), the user's own Claude Code CLI
+(`claude -p`, Claude Pro subscription) executes. History = task cards in `~/Shrike`, no chats.
+Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUsageBar).
+
+## Code map (Sources/Shrike)
+- `Views.swift`: app entry (`--selftest`, `--routetest`), window, sidebar, timeline, cards,
+  engine menu (top bar under the title), input bar, toolbar (permissions, folder)
+- `AppState.swift`: submit → route → follow-up safety net → topic filter → model rules →
+  context → executor loop with light→full escalation → save card/log
+- `Router.swift`: `AppleRouter` (FoundationModels, dynamic schema, greedy), few-shot
+  examples + twin rule + unrelated-topic guard, `FallbackRouter`, `Lane`, `ModelTier`
+- `ContextBuilder.swift`: per-prompt context, light/full system prompts, card parsing,
+  language detection (NaturalLanguage)
+- `Executor.swift`: `ClaudeCLIExecutor` (light/full flags, stream-json parsing)
+- `LocalExecutor.swift`: `AppleLocalExecutor` (on-device answers, "Apple Intelligence only")
+- `Store.swift` (files in ~/Shrike), `Models.swift` (TaskCard with tolerant decoding)
+
+## Build constraints
+- Only Command Line Tools, no Xcode: SwiftUI/FoundationModels macros are unavailable.
+  No `@State`, `@Observable`, `@Generable`, `#Preview`; use `Box<T>` / ObservableObject,
+  `DynamicGenerationSchema`. Package tools-version 6.2, macOS 26, Swift 5 language mode.
+- Toolbar menus show only an icon on current macOS; menus that must show text go in the
+  top bar under the title (like the engine menu), not in the toolbar.
+- New TaskCard fields: add them to the tolerant `init(from:)` in Models.swift, otherwise
+  old cards silently disappear.
+
+## How to work on it (user preferences)
+- Save Claude usage when testing: free first (`--routetest`, fake CLI, `SHRIKE_ENGINE=local`),
+  real runs only a few, Haiku, no Opus or full lane without reason. See Tests/README.md.
+- Restart the app for tests with `./build.sh --bg` (background, no focus); screenshot only
+  the Shrike window via Tests/winid.swift. Plain `./build.sh` is for the user (comes to front).
+- Selftests always with a separate data dir; never touch the user's cards in ~/Shrike.
+- No settings for lane or model: Apple Intelligence decides. Only the engine menu at the top
+  (Auto / Apple Intelligence only / Claude Haiku, Sonnet, Opus) and `@opus`/`@sonnet`/`@haiku`.
+- Commit with the attribution line, push to the private repo after each finished step.
+
+## Known issues / next ideas
+- Router over-assigns Opus to some simple tool tasks; phrasing-sensitive. The routing log
+  (`~/Shrike/routing/*.jsonl`) + corrections are future training data (LoRA adapter).
+- On-device engine: weak German rewrites, short English follow-ups can switch the language.
+- Full lane always ~37k tokens of Claude Code overhead; light lane ~5k (mostly
+  ~/.claude/CLAUDE.md). Possible: include CLAUDE.md only when relevant.
+- Not built yet: inline clarifications, notifications, policy.yaml, editing topic memory,
+  hotkey panel, mind-map view, more model providers + benchmarks per task type.

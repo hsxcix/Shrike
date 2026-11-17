@@ -24,8 +24,9 @@ struct ShrikeApp: App {
             return
         }
         // Started as a bare executable: make it a regular app with a Dock icon and focus.
+        // No forced activation: Spotlight/Dock launches come to the front as usual,
+        // `open -g` (build.sh --bg) starts in the background without stealing focus.
         NSApplication.shared.setActivationPolicy(.regular)
-        DispatchQueue.main.async { NSApplication.shared.activate() }
     }
 
     var body: some Scene {
@@ -46,6 +47,10 @@ struct ContentView: View {
                 .navigationSplitViewColumnWidth(min: 180, ideal: 220)
         } detail: {
             VStack(spacing: 0) {
+                // Engine selector at the top (toolbar menus collapse to bare icons on current macOS)
+                HStack { EngineMenu(); Spacer() }
+                    .padding(.horizontal, 16).padding(.vertical, 6)
+                Divider()
                 if let problem = state.claudeProblem { Banner(text: problem) }
                 Timeline()
                 Divider()
@@ -252,8 +257,7 @@ struct InputBar: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            EngineMenu()
+        HStack(alignment: .bottom, spacing: 10) {
             TextField("Just type…   (start with @opus, @sonnet or @haiku to pick the model)", text: $input.value, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.title3)

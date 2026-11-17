@@ -1,5 +1,6 @@
 #!/bin/zsh
 # Builds Shrike.app next to this script and (re)starts it.
+# --bg: start in the background without taking focus (for automated test builds).
 set -e
 cd "${0:A:h}"
 swift build -c release
@@ -23,5 +24,5 @@ cp .build/release/Shrike $APP/Contents/MacOS/Shrike
 codesign --force --sign - $APP
 pkill -x Shrike 2>/dev/null || true
 sleep 0.5
-open $APP
+if [[ "$1" == "--bg" ]]; then open -g $APP; else open $APP; fi
 echo "Built and started $PWD/$APP"

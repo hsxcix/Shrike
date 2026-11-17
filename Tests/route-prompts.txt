@@ -1,0 +1,32 @@
+how many km is a mile?
+Explain how prompt caching works in simple terms
+Was ist der Unterschied zwischen GmbH und AG?
+Translate to English: Ich freue mich auf das Gespräch nächste Woche.
+Give me 5 name ideas for a chat-free AI app
+Write a short polite email declining a meeting on Friday
+Is it better to learn Rust or Go first?
+Formuliere diesen Satz professioneller: ich hab keine zeit am montag
+What is the capital of Australia?
+Summarize the plot of Hyperion in 3 sentences
+Add a dark mode to AIUsageBar
+Fix the build error in ~/Apps/Shrike
+What's in my Downloads folder?
+Open Safari
+What's the weather in Berlin today?
+Latest news about Anthropic
+Rename all PDFs in ~/Documents/Personal to lowercase
+Install ffmpeg with Homebrew
+What's the current price of Bitcoin?
+Lies meine Bewerbungsunterlagen und schreib ein Anschreiben für die BVVG
+Create a new Python script that renames photos by date
+Check my git status in ~/Apps/Shrike and commit
+Wie spät ist es in Tokio gerade?
+Search the web for Apple Foundation Models documentation
+Why does my Swift app crash when the network request returns nil? Help me debug ~/Apps/Shrike
+Design a database schema for a multi-tenant invoicing system with audit logs
+Schreib mir ein Anschreiben für eine Stelle als Controller bei Siemens Energy
+Compare the career paths of a controller vs. a consultant over 10 years
+What's 15% of 240?
+Rewrite this sentence more politely: send me the file now
+Prove that the square root of 2 is irrational
+Refactor the AppState.swift in ~/Apps/Shrike into smaller files

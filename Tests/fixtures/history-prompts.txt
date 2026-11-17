@@ -1,0 +1,4 @@
+Install ffmpeg with Homebrew
+Wie spät ist es in Tokio gerade?
+Rename all PDFs in ~/Documents/Personal to lowercase
+What is the capital of Australia?
