@@ -62,7 +62,15 @@ Drop, paste (⌘V) or drag into the input; no "attach to message" dialog.
 - [x] Fix Opus over-assignment: weighted automatic learning (`Lesson`), cheaper model when
   unsure + model self-escalation (2026-11-17)
 - [ ] Tune the `Lesson` thresholds on real history (simpler-than-picked, rephrase window)
-- [ ] Later: LoRA adapter for the on-device model, trained on the logged corrections
+- [ ] Router protocol with swappable implementations (like the executor): `AppleRouter`,
+  `LocalLLMRouter` (Ollama / LM Studio HTTP on localhost, 8-14B model at 4-bit, ~5-9 GB RAM,
+  JSON-schema output), `HaikuAPIRouter` (own API key, not `claude -p`: CLI overhead + limit)
+- [ ] Compare them on the eval set before switching; likely hybrid: rules + embeddings first,
+  local model for normal cases, escalate to Haiku API only when unsure
+- [ ] Same local model can run the graph pipeline (Phase 4: fact extraction, linking) for free
+- [ ] Watch on the MacBook Air: RAM while loaded (unload after idle), cold-start latency,
+  thermal throttling (no fan) during background batches
+- [ ] Later: LoRA adapter for the local router model, trained on the logged corrections
 
 ## Phase 4: knowledge graph (Zettelkasten, Karpathy-style LLM wiki)
 Cards are the raw log. In the background, a cheap model distills them into small linked
