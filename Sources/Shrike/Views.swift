@@ -47,10 +47,6 @@ struct ContentView: View {
                 .navigationSplitViewColumnWidth(min: 180, ideal: 220)
         } detail: {
             VStack(spacing: 0) {
-                // Engine selector at the top (toolbar menus collapse to bare icons on current macOS)
-                HStack { EngineMenu(); Spacer() }
-                    .padding(.horizontal, 16).padding(.vertical, 6)
-                Divider()
                 if let problem = state.claudeProblem { Banner(text: problem) }
                 Timeline()
                 Divider()
@@ -58,7 +54,11 @@ struct ContentView: View {
             }
             .navigationTitle(title)
             .navigationSubtitle(state.routerStatus)
-            .toolbar { Toolbar() }
+            .toolbar {
+                // Wide liquid-glass engine selector in the middle of the title bar
+                ToolbarItem(placement: .principal) { EngineMenu() }
+                Toolbar()
+            }
         }
     }
 
@@ -94,6 +94,7 @@ struct Sidebar: View {
 
 struct Timeline: View {
     @EnvironmentObject var state: AppState
+    static let bottom = "timeline-bottom"
 
     var body: some View {
         let cards = state.visibleCards
@@ -106,14 +107,22 @@ struct Timeline: View {
                     }
                 }
                 .padding(20)
+                // Anchor below the padding, so the last card is fully visible with its margin
+                Color.clear.frame(height: 1).id(Self.bottom)
             }
-            .onChange(of: cards.last?.id) { _, id in
-                if let id { withAnimation { proxy.scrollTo(id, anchor: .bottom) } }
+            .onChange(of: cards.last?.id) { _, _ in
+                withAnimation { proxy.scrollTo(Self.bottom, anchor: .bottom) }
             }
             .onChange(of: cards.last?.steps.count) { _, _ in
-                if let id = cards.last?.id { proxy.scrollTo(id, anchor: .bottom) }
+                proxy.scrollTo(Self.bottom, anchor: .bottom)
             }
-            .onAppear { if let id = cards.last?.id { proxy.scrollTo(id, anchor: .bottom) } }
+            .onAppear {
+                // Lazy layout settles over a few passes at launch: scroll again once it has
+                proxy.scrollTo(Self.bottom, anchor: .bottom)
+                for delay in [0.1, 0.35] {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+                }
+            }
         }
     }
 }
@@ -270,7 +279,11 @@ struct InputBar: View {
                 .keyboardShortcut(.return, modifiers: .command)
         }
         .padding(14)
-        .onAppear { focused = true }
+        .onAppear {
+            // The window is not key yet at onAppear: set focus again once it is
+            focused = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { focused = true }
+        }
     }
 
     private func send() {
@@ -346,33 +359,46 @@ struct EngineMenu: View {
     }
 
     var body: some View {
-        Menu {
-            item("auto", "Auto", "Apple Intelligence picks lane and Claude model")
-            item("local", "Apple Intelligence only", "Answer on-device: free, private, offline, no tools")
-                .disabled(!AppleRouter.isAvailable)
-            Divider()
-            Section("Claude (always use)") {
-                item("haiku", "Claude Haiku", "fast, cheapest")
-                item("sonnet", "Claude Sonnet", "balanced")
-                item("opus", "Claude Opus", "strongest")
-            }
-        } label: {
-            HStack(spacing: 6) {
+        // A plain Button opening a native NSMenu: in the toolbar a SwiftUI Menu collapses to an
+        // icon-only (or empty) glass circle, a Button keeps its text and gets the glass capsule.
+        Button(action: showMenu) {
+            HStack(spacing: 8) {
                 Image(systemName: state.engine == "local" ? "apple.intelligence" : "sparkles")
                 Text(Self.name(state.engine))
+                Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             }
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 6)
+            .frame(minWidth: 220)
         }
-        .menuStyle(.borderlessButton)
         .fixedSize()
         .help("Which model answers. Start a prompt with @opus, @sonnet or @haiku to override once.")
     }
 
-    private func item(_ key: String, _ title: String, _ subtitle: String) -> some View {
-        Button { state.engine = key } label: {
-            if state.engine == key { Label(title, systemImage: "checkmark") } else { Text(title) }
-            Text(subtitle)
+    private func showMenu() {
+        let menu = NSMenu()
+        let target = MenuTarget { state.engine = $0 }
+        func add(_ key: String, _ title: String, _ subtitle: String, enabled: Bool = true) {
+            let it = NSMenuItem(title: title, action: enabled ? #selector(MenuTarget.pick(_:)) : nil, keyEquivalent: "")
+            it.subtitle = subtitle
+            it.representedObject = key
+            it.target = target
+            it.state = state.engine == key ? .on : .off
+            menu.addItem(it)
         }
+        add("auto", "Auto", "Apple Intelligence picks lane and Claude model")
+        add("local", "Apple Intelligence only", "Answer on-device: free, private, offline, no tools",
+            enabled: AppleRouter.isAvailable)
+        menu.addItem(.separator())
+        menu.addItem(.sectionHeader(title: "Claude (always use)"))
+        add("haiku", "Claude Haiku", "fast, cheapest")
+        add("sonnet", "Claude Sonnet", "balanced")
+        add("opus", "Claude Opus", "strongest")
+        objc_setAssociatedObject(menu, "target", target, .OBJC_ASSOCIATION_RETAIN)
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
+}
+
+final class MenuTarget: NSObject {
+    let onPick: (String) -> Void
+    init(_ onPick: @escaping (String) -> Void) { self.onPick = onPick }
+    @objc func pick(_ item: NSMenuItem) { if let k = item.representedObject as? String { onPick(k) } }
 }

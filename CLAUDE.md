@@ -11,7 +11,7 @@ Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUs
 
 ## Code map (Sources/Shrike)
 - `Views.swift`: app entry (`--selftest`, `--routetest`), window, sidebar, timeline, cards,
-  engine menu (top bar under the title), input bar, toolbar (permissions, folder)
+  engine selector (wide glass capsule, toolbar center), input bar, toolbar (permissions, folder)
 - `AppState.swift`: submit → route → follow-up safety net → topic filter → model rules →
   context → executor loop with light→full escalation → save card/log
 - `Router.swift`: `AppleRouter` (FoundationModels, dynamic schema, greedy), few-shot
@@ -26,8 +26,8 @@ Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUs
 - Only Command Line Tools, no Xcode: SwiftUI/FoundationModels macros are unavailable.
   No `@State`, `@Observable`, `@Generable`, `#Preview`; use `Box<T>` / ObservableObject,
   `DynamicGenerationSchema`. Package tools-version 6.2, macOS 26, Swift 5 language mode.
-- Toolbar menus show only an icon on current macOS; menus that must show text go in the
-  top bar under the title (like the engine menu), not in the toolbar.
+- SwiftUI `Menu` in the toolbar collapses to an icon-only/empty glass circle on current macOS.
+  For a toolbar control with text use a `Button` that pops up an `NSMenu` (see `EngineMenu`).
 - New TaskCard fields: add them to the tolerant `init(from:)` in Models.swift, otherwise
   old cards silently disappear.
 
@@ -37,7 +37,7 @@ Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUs
 - Restart the app for tests with `./build.sh --bg` (background, no focus); screenshot only
   the Shrike window via Tests/winid.swift. Plain `./build.sh` is for the user (comes to front).
 - Selftests always with a separate data dir; never touch the user's cards in ~/Shrike.
-- No settings for lane or model: Apple Intelligence decides. Only the engine menu at the top
+- No settings for lane or model: Apple Intelligence decides. Only the engine selector in the toolbar
   (Auto / Apple Intelligence only / Claude Haiku, Sonnet, Opus) and `@opus`/`@sonnet`/`@haiku`.
 - Commit with the attribution line, push to the private repo after each finished step.
 
