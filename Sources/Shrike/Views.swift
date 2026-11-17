@@ -100,15 +100,18 @@ struct Timeline: View {
         let cards = state.visibleCards
         ScrollViewReader { proxy in
             ScrollView {
+            VStack(spacing: 0) {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     if cards.isEmpty { EmptyHint() }
                     ForEach(cards) { card in
                         CardView(card: card, showTopic: state.selectedTopic == Topic.all).id(card.id)
                     }
                 }
-                .padding(20)
-                // Anchor below the padding, so the last card is fully visible with its margin
-                Color.clear.frame(height: 1).id(Self.bottom)
+                .padding([.horizontal, .top], 20)
+                .padding(.bottom, 14)   // same gap as between the cards
+                // Anchor below the padding (no stack spacing), so the last card shows its margin
+                Color.clear.frame(height: 0).id(Self.bottom)
+            }
             }
             .onChange(of: cards.last?.id) { _, _ in
                 withAnimation { proxy.scrollTo(Self.bottom, anchor: .bottom) }
