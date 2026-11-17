@@ -56,3 +56,9 @@ log/YYYY-MM-DD.md         one line per task
 raw/<id>.jsonl            full Claude Code stream for each task
 routing/YYYY-MM.jsonl     router decisions and manual corrections (future training data)
 ```
+
+## License
+
+**All rights reserved**, provided as is without any warranty. See [LICENSE](LICENSE).
+
+In practice I don't really mind if you use it. I just keep all rights and decide case by case. If you want explicit permission (for example to fork, redistribute or build on it), open an issue or contact me on GitHub.
