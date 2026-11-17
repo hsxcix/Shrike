@@ -15,8 +15,10 @@ Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUs
 - `Views.swift`: app entry (`--selftest`, `--routetest`), window, sidebar, timeline, cards,
   engine selector (wide glass capsule, toolbar center), input bar, toolbar (permissions, folder)
 - `WorkingSet.swift`: per-window draft, debounced routing preview, pin/remove corrections
-- `AppState.swift`: prepare route (including follow-up safety net and topic filtering), then
+- `AppState.swift`: prepare route (combine the general router and focused follow-up result), then
   submit the visible card selection → model rules → context → executor loop → save card/log
+- `FollowUp.swift`: Apple Foundation Models checks the latest card for a reference and, if
+  confirmed, classifies the follow-up as a revision, a repeat for a new subject, or a continuation.
 - `Router.swift`: `AppleRouter` (FoundationModels, dynamic schema, greedy), few-shot
   examples + twin rule + unrelated-topic guard + current-info → full lane, `FallbackRouter`
 - `Learning.swift`: `Lesson` = what the router learns per card, automatic and weighted

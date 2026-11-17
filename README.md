@@ -28,8 +28,10 @@ Design and roadmap: [ARCHITECTURE.md](ARCHITECTURE.md).
 - **Learns from your history:** the router sees your most similar earlier prompts with the
   decision that turned out right (topic after manual moves, lane after escalation, model
   incl. `@` overrides). A near-identical earlier prompt decides lane and model directly.
-- The newest context card includes its full previous answer, so "make it shorter" edits
-  the real text without escalating
+- Apple Intelligence checks whether the draft refers to the previous card. A text revision
+  such as "make it shorter" includes the original answer. A repeated task or a follow-up
+  question uses the card summary. The on-device answer engine may trim long answers to fit
+  its context window.
 - Context cards appear above the input before sending. Click × to remove one, click a
   suggested chip to pin it, or right-click any earlier card and choose **Pin to draft**.
   If routing is still pending when you press Enter, wait for the preview and press Enter again.

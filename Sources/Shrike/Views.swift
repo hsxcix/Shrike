@@ -360,7 +360,10 @@ struct InputBar: View {
         }
     }
 
-    private var request: DraftRequest { DraftRequest(text: draft.text, selectedTopic: state.selectedTopic) }
+    private var request: DraftRequest {
+        DraftRequest(text: draft.text, selectedTopic: state.selectedTopic,
+                     previousCardID: state.cards.last(where: { !$0.isRunning })?.id)
+    }
 
     private func workingSet(_ preview: RoutePreview?) -> WorkingSet {
         WorkingSet(suggestedIDs: preview?.decision.cardIDs ?? [], corrections: draft.corrections, history: state.contextHistory)

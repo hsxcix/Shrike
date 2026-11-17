@@ -73,7 +73,8 @@ struct ContextBuilder {
     Use empty arrays when nothing applies. Write the card in the language of the prompt under "# Task".
     """
 
-    func build(prompt: String, topic: String, cards: [TaskCard], excluding removedIDs: Set<String>) -> String {
+    func build(prompt: String, topic: String, cards: [TaskCard], excluding removedIDs: Set<String>,
+               followUp: FollowUpAssessment?) -> String {
         var parts: [String] = ["# Shrike context"]
 
         let core = store.read("memory/core.md").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -83,11 +84,15 @@ struct ContextBuilder {
         parts.append("## Topic: \(topic)" + (topicMem.isEmpty ? "" : "\n\(topicMem)"))
 
         if !cards.isEmpty {
-            // The newest card also carries its full answer: follow-ups usually edit exactly that
-            // ("make it shorter"), and a summary is not enough to edit a text.
-            let newest = cards.max { $0.createdAt < $1.createdAt }?.id
+            let answerID: String?
+            switch followUp?.kind {
+            case .edit, .unclassified: answerID = followUp?.cardID
+            case .repeatTask, .continueTopic: answerID = nil
+            case .independent, nil: answerID = cards.max { $0.createdAt < $1.createdAt }?.id
+            }
             let rendered = cards.sorted { $0.createdAt < $1.createdAt }
-                .map { render($0, withAnswer: $0.id == newest) }.joined(separator: "\n\n")
+                .map { render($0, withAnswer: $0.id == answerID, fullAnswer: followUp?.kind == .edit) }
+                .joined(separator: "\n\n")
             parts.append("## Relevant earlier tasks\n\(rendered)")
         }
 
@@ -111,7 +116,7 @@ struct ContextBuilder {
         return Locale(identifier: "en").localizedString(forLanguageCode: lang.rawValue)
     }
 
-    private func render(_ c: TaskCard, withAnswer: Bool) -> String {
+    private func render(_ c: TaskCard, withAnswer: Bool, fullAnswer: Bool) -> String {
         var lines = ["### \(c.id) — \(c.title.isEmpty ? String(c.prompt.prefix(80)) : c.title)",
                      "- prompt: \(c.prompt.prefix(400))",
                      "- result: \(c.result.isEmpty ? String(c.answer.prefix(400)) : c.result)"]
@@ -120,7 +125,8 @@ struct ContextBuilder {
         if !c.open.isEmpty { lines.append("- open: \(c.open.joined(separator: "; "))") }
         if withAnswer, !c.answer.isEmpty {
             let limit = 4000   // ~1k tokens
-            let answer = c.answer.count > limit ? String(c.answer.prefix(limit)) + "\n[… truncated, see transcript]" : c.answer
+            let answer = !fullAnswer && c.answer.count > limit
+                ? String(c.answer.prefix(limit)) + "\n[… truncated, see transcript]" : c.answer
             lines.append("- previous answer (verbatim):\n\n\(answer)\n")
         }
         if !c.raw.isEmpty { lines.append("- full transcript: \(c.raw)") }

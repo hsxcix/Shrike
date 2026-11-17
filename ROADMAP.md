@@ -28,24 +28,21 @@ it must **show its guess before sending** and let the user fix it with one click
 - Draft corrections (✕ on a chip, pinning) are logged on send with the suggested and used
   card IDs. Moving a card is logged when it happens. These are labels for the router.
 
-This also fixes today's visible failure: "and the users name" answered without the
-previous card, and the user only found out afterwards.
+The follow-up eval includes the failure case "and the username?" in English and German.
 
-## Phase 1: make context visible and fixable (next)
+## Phase 1: make context visible and fixable
 - [x] Model in the status line, context chip on each card (hover = titles, click = jump)
 - [x] Working-set chips above the input (preview from the current router, ✕ / pin)
-- [ ] Follow-up detection by focused local-model questions instead of word lists
-  (word lists break on unexpected phrasing and languages; small models do well on narrow
-  questions, badly on many fields at once):
+- [x] Follow-up detection by focused on-device model questions
   1. "Here is the last card (title, result), N minutes ago. Does the new prompt refer to
      it? yes/no" (time since last card is an input, not a hard 15-min rule)
   2. Only if yes: which kind? edit the previous result (shorter, translate) → full previous
      answer goes along / same question for something else / continue the topic → summary
-  - Run while typing, so chips are ready before Enter. Measured 2026-11-17: full router
-    call ~1 s on M5; a yes/no question should be well below that
-  - Only hard rule kept: a file dropped since the last send is always in the working set
+  - Runs while typing alongside general routing. The preview is refreshed when a newly
+    finished card becomes the latest one.
 - [x] Log chip corrections to `~/Shrike/routing/*.jsonl` as labels
-- [ ] Route tests for follow-ups: "and X?", "same for Y", "translate it", German variants
+- [x] Route tests for follow-ups and standalone prompts in German and English. Run
+  `zsh Tests/working-set.sh Tests/fixtures/follow-ups.tsv`.
 
 ## Phase 2: files and screenshots
 Drop, paste (⌘V) or drag into the input; no "attach to message" dialog.

@@ -2,6 +2,10 @@
 
 Run `zsh Tests/working-set.sh` for the working-set tests. They cover draft changes while
 routing is in flight and check the executor prompt, saved card and routing log using the fake CLI.
+Run `zsh Tests/working-set.sh Tests/fixtures/follow-ups.tsv` to also evaluate the on-device
+follow-up classifier with the full routing preview. The fixture checks German and English
+revisions, repeats, continuations and standalone requests. It reports classification, chip
+selection and latency per case. It uses no Claude calls.
 
 All commands from the repo root after `swift build -c release`.
 

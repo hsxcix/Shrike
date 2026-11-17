@@ -12,4 +12,4 @@ swiftc -swift-version 5 -target "$(uname -m)-apple-macosx26.0" -parse-as-library
 fake_claude="$PWD/Tests/fakeclaude"
 [[ -x "$fake_claude" ]]
 SHRIKE_CLAUDE="$fake_claude" SHRIKE_FAKE_OUT="$scratch" SHRIKE_FAKE_STRONGER='' \
-    "$scratch/working-set" "$scratch"
+    "$scratch/working-set" "$scratch" "$@"

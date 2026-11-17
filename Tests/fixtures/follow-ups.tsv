@@ -1,0 +1,16 @@
+# Previous card scene<TAB>age in minutes<TAB>expected kind<TAB>draft
+account	2	continue	Und der Benutzername?
+account	2	continue	And the username?
+account	2	edit	Das bitte kürzer.
+account	2	edit	Translate it into English.
+account	2	edit	Formuliere die Antwort als kurze Mail auf Deutsch.
+account	180	continue	Für die vorhin erwähnte Nextcloud meiner Uni, wie lautet der Benutzername?
+account	2	independent	Wie spät ist es in Tokio?
+account	2	independent	Kann man einen Nextcloud-Server auch selbst hosten?
+account	2	independent	Translate this sentence into English: Der Zug kommt um acht.
+transit	2	repeat	Same for Hamburg?
+transit	2	repeat	Und das Gleiche für München?
+transit	2	continue	And how much does the ticket cost?
+transit	90	edit	Can you put your Berlin airport directions from earlier into a single sentence?
+transit	2	independent	Why is the sky blue?
+transit	2	independent	How far is Berlin from Paris?

@@ -4,14 +4,16 @@ struct DraftRequest: Equatable {
     let prompt: String
     let forcedModel: ModelTier?
     let hint: String?
+    let previousCardID: String?
 
-    init(text: String, selectedTopic: String?) {
+    init(text: String, selectedTopic: String?, previousCardID: String? = nil) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let prefix = text.hasPrefix("@") ? text.dropFirst().prefix(while: \.isLetter) : ""
         forcedModel = ModelTier(rawValue: prefix.lowercased())
         prompt = forcedModel == nil ? text : String(text.dropFirst(prefix.count + 1))
             .trimmingCharacters(in: .whitespacesAndNewlines)
         hint = selectedTopic == Topic.all ? nil : selectedTopic
+        self.previousCardID = previousCardID
     }
 }
 
@@ -20,6 +22,7 @@ struct RoutePreview {
     let decision: RouteDecision
     let modelContextIDs: Set<String>
     let candidateIDs: [String]
+    let followUp: FollowUpAssessment?
 }
 
 struct ContextCorrection: Equatable {
