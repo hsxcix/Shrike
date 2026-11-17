@@ -14,8 +14,9 @@ Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUs
 ## Code map (Sources/Shrike)
 - `Views.swift`: app entry (`--selftest`, `--routetest`), window, sidebar, timeline, cards,
   engine selector (wide glass capsule, toolbar center), input bar, toolbar (permissions, folder)
-- `AppState.swift`: submit → route → follow-up safety net → topic filter → model rules →
-  context → executor loop with light→full escalation → save card/log
+- `WorkingSet.swift`: per-window draft, debounced routing preview, pin/remove corrections
+- `AppState.swift`: prepare route (including follow-up safety net and topic filtering), then
+  submit the visible card selection → model rules → context → executor loop → save card/log
 - `Router.swift`: `AppleRouter` (FoundationModels, dynamic schema, greedy), few-shot
   examples + twin rule + unrelated-topic guard + current-info → full lane, `FallbackRouter`
 - `Learning.swift`: `Lesson` = what the router learns per card, automatic and weighted

@@ -180,7 +180,7 @@ extension AppleRouter {
 /// Fallback without any model: selected topic (or inbox) + its latest card, lane by keywords.
 struct FallbackRouter: Router {
     let name = "fallback"
-    func route(prompt: String, hint: String?, topics: [String], candidates: [TaskCard]) async throws -> RouteDecision {
+    func route(prompt: String, hint: String?, topics: [String], candidates: [TaskCard]) async -> RouteDecision {
         let topic = hint ?? Topic.inbox
         let last = candidates.last { $0.topic == topic }
         return RouteDecision(topic: topic, cardIDs: last.map { [$0.id] } ?? [],

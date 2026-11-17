@@ -1,5 +1,8 @@
 # Test tools (no Claude usage unless stated)
 
+Run `zsh Tests/working-set.sh` for the working-set tests. They cover draft changes while
+routing is in flight and check the executor prompt, saved card and routing log using the fake CLI.
+
 All commands from the repo root after `swift build -c release`.
 
 | What | Command | Claude usage |

@@ -30,6 +30,9 @@ Design and roadmap: [ARCHITECTURE.md](ARCHITECTURE.md).
   incl. `@` overrides). A near-identical earlier prompt decides lane and model directly.
 - The newest context card includes its full previous answer, so "make it shorter" edits
   the real text without escalating
+- Context cards appear above the input before sending. Click × to remove one, click a
+  suggested chip to pin it, or right-click any earlier card and choose **Pin to draft**.
+  If routing is still pending when you press Enter, wait for the preview and press Enter again.
 - Reply language detected on-device (NaturalLanguage), so German notes don't pull
   English prompts into German
 - Task cards, daily log, raw transcripts and routing decisions as plain files in `~/Shrike`

@@ -76,19 +76,6 @@ final class AppState: ObservableObject {
 
     // MARK: Submitting
 
-    func submit(_ text: String) {
-        var prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        var forced: ModelTier?
-        if let (tier, rest) = Self.parseModelPrefix(prompt) { forced = tier; prompt = rest }
-        guard !prompt.isEmpty else { return }
-        let hint = (selectedTopic == Topic.all) ? nil : selectedTopic
-        var card = TaskCard(id: uniqueID(), topic: hint ?? Topic.inbox, createdAt: Date(), prompt: prompt)
-        card.raw = store.rawURL(id: card.id).path
-        cards.append(card)
-        let id = card.id
-        Task { await process(id: id, hint: hint, forcedModel: forced) }
-    }
-
     private func uniqueID() -> String {
         var id = Store.newID()
         var n = 2
@@ -96,32 +83,24 @@ final class AppState: ObservableObject {
         return id
     }
 
-    /// "@opus fix this" → (.opus, "fix this")
-    static func parseModelPrefix(_ prompt: String) -> (ModelTier, String)? {
-        guard prompt.hasPrefix("@") else { return nil }
-        let word = prompt.dropFirst().prefix { $0.isLetter }.lowercased()
-        guard let tier = ModelTier(rawValue: word) else { return nil }
-        let rest = prompt.dropFirst(word.count + 1).trimmingCharacters(in: .whitespacesAndNewlines)
-        return (tier, rest)
-    }
+    var contextHistory: [TaskCard] { cards.filter { !$0.isRunning } }
 
-    private func process(id: String, hint: String?, forcedModel: ModelTier?) async {
-        guard let card = cards.first(where: { $0.id == id }) else { return }
-        let history = cards.filter { !$0.isRunning && $0.id != id }
+    func prepareRoute(for request: DraftRequest) async -> RoutePreview {
+        let history = contextHistory
         let topicSlugs = topics.map(\.slug)
+        let (prompt, hint) = (request.prompt, request.hint)
 
-        // 1. Route
         var decision: RouteDecision
         do {
             let router: Router = AppleRouter.isAvailable ? AppleRouter() : FallbackRouter()
-            decision = try await router.route(prompt: card.prompt, hint: hint, topics: topicSlugs, candidates: history)
+            decision = try await router.route(prompt: prompt, hint: hint, topics: topicSlugs, candidates: history)
         } catch {
-            decision = try! await FallbackRouter().route(prompt: card.prompt, hint: hint, topics: topicSlugs, candidates: history)
+            decision = await FallbackRouter().route(prompt: prompt, hint: hint, topics: topicSlugs, candidates: history)
             decision.router = "fallback (\(error.localizedDescription))"
         }
         // Safety net for short follow-ups the small router misses ("make the second one funnier"):
         // a short prompt that refers back, within 30 minutes of the latest card, continues that card.
-        if let latest = history.last, Self.looksLikeFollowUp(card.prompt),
+        if let latest = history.last, Self.looksLikeFollowUp(prompt),
            Date().timeIntervalSince(latest.createdAt) < 30 * 60, !decision.cardIDs.contains(latest.id) {
             decision.topic = latest.topic
             decision.cardIDs.append(latest.id)
@@ -135,56 +114,73 @@ final class AppState: ObservableObject {
             guard let c = byID[id] else { return false }
             return c.topic == decision.topic || (c.topic != Topic.inbox && decision.topic != Topic.inbox)
         }
-        // Model: never below what the thread (same topic) needed; explicit choices win.
-        // Uses the learned tier, so one overkill Opus card doesn't pull the whole thread to Opus.
+        let modelContextIDs = Set(decision.cardIDs)
+        // The latest card in a named topic is also a suggestion, so it can be removed in the draft.
+        if decision.topic != Topic.inbox, let last = history.last(where: { $0.topic == decision.topic }), !decision.cardIDs.contains(last.id) {
+            decision.cardIDs.append(last.id)
+        }
+        return RoutePreview(request: request, decision: decision, modelContextIDs: modelContextIDs,
+                            candidateIDs: history.suffix(12).map(\.id))
+    }
+
+    @discardableResult
+    func submit(_ preview: RoutePreview, context: WorkingSet) -> String {
+        let request = preview.request
+        var decision = preview.decision
+        let id = uniqueID()
+        let cardIDs = context.cards.map(\.id)
+        let ordered = contextHistory.sorted { $0.createdAt < $1.createdAt }
+
+        // Same-topic cards the router picked or the user pinned can raise the model tier.
         var tierSource = "router"
-        let ordered = history.sorted { $0.createdAt < $1.createdAt }
-        let threadTiers = decision.cardIDs.compactMap { byID[$0] }.filter { $0.topic == decision.topic }
+        let threadTiers = context.cards.filter {
+            $0.topic == decision.topic && (preview.modelContextIDs.contains($0.id) || context.isPinned($0.id))
+        }
             .compactMap { Lesson.from($0, history: ordered)?.tier }
         if let strongest = threadTiers.max(), strongest > decision.model {
             decision.model = strongest
             tierSource = "follow-up"
         }
-        if let forced = forcedModel { decision.model = forced; tierSource = "@override" }
+        if let forced = request.forcedModel { decision.model = forced; tierSource = "@override" }
         else if let forced = modelOverride { decision.model = forced; tierSource = "env" }
         else if let forced = ModelTier(rawValue: engine) { decision.model = forced; tierSource = "menu" }
-        let local = engine == "local" && forcedModel == nil
-        // Always include the latest card of the chosen topic: cheap, and it makes short follow-ups work.
-        // Not for the inbox, which mixes unrelated one-offs.
-        if decision.topic != Topic.inbox, let last = history.last(where: { $0.topic == decision.topic }), !decision.cardIDs.contains(last.id) {
-            decision.cardIDs.append(last.id)
-        }
+        let local = engine == "local" && request.forcedModel == nil
         let routedLane = decision.lane
         if let forced = Lane(rawValue: laneMode) { decision.lane = forced }
-        store.logRouting(["id": id, "prompt": card.prompt, "hint": hint ?? "", "router": decision.router,
-                          "topic": decision.topic, "cardIDs": decision.cardIDs,
+        store.logRouting(["id": id, "prompt": request.prompt, "hint": request.hint ?? "", "router": decision.router,
+                          "topic": decision.topic, "cardIDs": cardIDs, "suggestedCardIDs": decision.cardIDs,
+                          "contextCorrections": context.corrections.map { ["cardID": $0.cardID, "action": $0.action.rawValue] },
                           "lane": routedLane.rawValue, "laneUsed": decision.lane.rawValue,
                           "model": decision.model.rawValue, "modelSource": tierSource, "engine": local ? "local" : "claude",
-                          "candidates": history.suffix(12).map(\.id)])
+                          "candidates": preview.candidateIDs])
 
-        let contextCards = history.filter { decision.cardIDs.contains($0.id) }
-        update(id) {
-            $0.topic = decision.topic
-            $0.follows = decision.cardIDs
-            $0.router = decision.router
-            $0.lane = local ? "local" : decision.lane.rawValue
-            $0.tier = local ? "" : decision.model.rawValue
-            $0.tierSource = local ? "menu" : tierSource
-            $0.status = .running
-        }
+        var card = TaskCard(id: id, topic: decision.topic, createdAt: Date(), prompt: request.prompt, status: .running)
+        card.raw = store.rawURL(id: id).path
+        card.follows = cardIDs
+        card.router = decision.router
+        card.lane = local ? "local" : decision.lane.rawValue
+        card.tier = local ? "" : decision.model.rawValue
+        card.tierSource = local ? "menu" : tierSource
+        cards.append(card)
         if selectedTopic != Topic.all { selectedTopic = decision.topic }
 
-        // 2. Build context and run (light lane escalates to full if it needs tools)
-        let builder = ContextBuilder(store: store)
-        let context = builder.build(prompt: card.prompt, topic: decision.topic, cards: contextCards)
-        var lane = decision.lane
-        var tier = decision.model
-        // Only the router's own picks may escalate; an explicit user choice stays as is.
+        let prompt = ContextBuilder(store: store).build(prompt: request.prompt, topic: decision.topic,
+                                                        cards: context.cards, excluding: context.removedIDs)
         let mayEscalateModel = tierSource == "router" || tierSource == "follow-up"
-        while true {
+        let lane = decision.lane, tier = decision.model
+        Task { await execute(id: id, prompt: prompt, lane: lane, tier: tier, local: local, mayEscalateModel: mayEscalateModel) }
+        return id
+    }
+
+    private func execute(id: String, prompt: String, lane initialLane: Lane, tier initialTier: ModelTier,
+                         local: Bool, mayEscalateModel: Bool) async {
+        var lane = initialLane
+        var tier = initialTier
+        // Only the router's own picks may escalate; an explicit user choice stays as is.
+        while cards.contains(where: { $0.id == id && $0.status != .cancelled }) {
             let canGoUp = !local && mayEscalateModel && tier < .opus
             let request = ExecutorRequest(
-                prompt: context,
+                prompt: prompt,
                 lane: lane,
                 systemPrompt: (lane == .light ? ContextBuilder.lightSystemPrompt : ContextBuilder.fullSystemAppend)
                     + (canGoUp ? ContextBuilder.strongerNote : ""),
@@ -253,10 +249,13 @@ final class AppState: ObservableObject {
         state.engine = env["SHRIKE_ENGINE"] ?? "auto"
         print("router:", state.routerStatus)
         print("claude:", state.claudeProblem ?? "ok (or not checked yet)")
-        state.submit(prompt)
-        guard let id = state.cards.last?.id else { return }
+        let request = DraftRequest(text: prompt, selectedTopic: state.selectedTopic)
+        guard !request.prompt.isEmpty else { return }
+        let preview = await state.prepareRoute(for: request)
+        let context = WorkingSet(suggestedIDs: preview.decision.cardIDs, corrections: [], history: state.contextHistory)
+        let id = state.submit(preview, context: context)
         while !state.savedIDs.contains(id) { try? await Task.sleep(for: .milliseconds(200)) }
-        if let c = state.cards.last, let data = try? JSONEncoder.pretty.encode(c) {
+        if let c = state.cards.first(where: { $0.id == id }), let data = try? JSONEncoder.pretty.encode(c) {
             print(String(decoding: data, as: UTF8.self))
         }
     }

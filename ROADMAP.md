@@ -18,22 +18,22 @@ it must **show its guess before sending** and let the user fix it with one click
   router expects to continue (usually the last card if it is recent).
 - Shown as chips **above the input bar**, live while typing:
   `📎 screenshot.png   ↩ how tall is an elephant   ✕`
-  Click ✕ to drop, click a card's chip (or drag a card onto the input) to pin it.
+  Click ✕ to drop, click a card's chip or use **Pin to draft** in its context menu to pin it.
 - Defaults that make vague prompts work:
   - An attachment added since the last send is always in the working set (the user
     dropped it for a reason). "What's wrong here?" then means the screenshot.
   - The last card stays in the working set when the focused follow-up question says so
     (see Phase 1); recency is an input to that question, not a fixed cutoff.
   - Router decides only when there is no strong signal, and its pick shows as a chip too.
-- Every correction (✕ on a chip, pinning, moving a card) is logged as a training label for
-  the router. This is the cheapest source of good routing data we will ever get.
+- Draft corrections (✕ on a chip, pinning) are logged on send with the suggested and used
+  card IDs. Moving a card is logged when it happens. These are labels for the router.
 
 This also fixes today's visible failure: "and the users name" answered without the
 previous card, and the user only found out afterwards.
 
 ## Phase 1: make context visible and fixable (next)
 - [x] Model in the status line, context chip on each card (hover = titles, click = jump)
-- [ ] Working-set chips above the input (preview before send, ✕ / pin)
+- [x] Working-set chips above the input (preview from the current router, ✕ / pin)
 - [ ] Follow-up detection by focused local-model questions instead of word lists
   (word lists break on unexpected phrasing and languages; small models do well on narrow
   questions, badly on many fields at once):
@@ -44,7 +44,7 @@ previous card, and the user only found out afterwards.
   - Run while typing, so chips are ready before Enter. Measured 2026-11-17: full router
     call ~1 s on M5; a yes/no question should be well below that
   - Only hard rule kept: a file dropped since the last send is always in the working set
-- [ ] Log chip corrections to `~/Shrike/routing/*.jsonl` as labels
+- [x] Log chip corrections to `~/Shrike/routing/*.jsonl` as labels
 - [ ] Route tests for follow-ups: "and X?", "same for Y", "translate it", German variants
 
 ## Phase 2: files and screenshots

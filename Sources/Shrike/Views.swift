@@ -44,6 +44,7 @@ struct ShrikeApp: App {
 
 struct ContentView: View {
     @EnvironmentObject var state: AppState
+    @StateObject private var draft = TaskDraft()
 
     var body: some View {
         NavigationSplitView {
@@ -52,9 +53,9 @@ struct ContentView: View {
         } detail: {
             VStack(spacing: 0) {
                 if let problem = state.claudeProblem { Banner(text: problem) }
-                Timeline()
+                Timeline(pinToDraft: draft.pin)
                 Divider()
-                InputBar()
+                InputBar(draft: draft)
             }
             .navigationTitle(title)
             .navigationSubtitle(state.routerStatus)
@@ -98,6 +99,7 @@ struct Sidebar: View {
 
 struct Timeline: View {
     @EnvironmentObject var state: AppState
+    let pinToDraft: (String) -> Void
     static let bottom = "timeline-bottom"
 
     var body: some View {
@@ -108,7 +110,7 @@ struct Timeline: View {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     if cards.isEmpty { EmptyHint() }
                     ForEach(cards) { card in
-                        CardView(card: card, showTopic: state.selectedTopic == Topic.all).id(card.id)
+                        CardView(card: card, showTopic: state.selectedTopic == Topic.all, pinToDraft: pinToDraft).id(card.id)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -155,6 +157,7 @@ struct CardView: View {
     @EnvironmentObject var state: AppState
     let card: TaskCard
     let showTopic: Bool
+    let pinToDraft: (String) -> Void
     @StateObject private var ui = Box(false)
 
     var body: some View {
@@ -298,6 +301,7 @@ struct CardView: View {
     }
 
     @ViewBuilder private var menu: some View {
+        Button("Pin to draft", systemImage: "pin") { pinToDraft(card.id) }.disabled(card.isRunning)
         Menu("Move to topic") {
             ForEach(state.topics.filter { $0.slug != card.topic }) { t in
                 Button(t.displayName) { state.move(card.id, to: t.slug) }
@@ -323,23 +327,32 @@ struct CardView: View {
 
 struct InputBar: View {
     @EnvironmentObject var state: AppState
-    @StateObject private var input = Box("")
+    @ObservedObject var draft: TaskDraft
     @FocusState private var focused: Bool
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            TextField("Just type…   (start with @opus, @sonnet or @haiku to pick the model)", text: $input.value, axis: .vertical)
-                .textFieldStyle(.plain)
-                .font(.title3)
-                .lineLimit(1...10)
-                .focused($focused)
-                .onSubmit(send)
-            Button(action: send) { Image(systemName: "arrow.up.circle.fill").font(.title) }
-                .buttonStyle(.plain)
-                .disabled(input.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .keyboardShortcut(.return, modifiers: .command)
+        let preview = draft.preview(for: request)
+        let context = workingSet(preview)
+        VStack(alignment: .leading, spacing: 8) {
+            contextRow(context, ready: preview != nil)
+            HStack(alignment: .bottom, spacing: 10) {
+                TextField("Just type…   (start with @opus, @sonnet or @haiku to pick the model)", text: $draft.text, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .font(.title3)
+                    .lineLimit(1...10)
+                    .focused($focused)
+                    .onSubmit(send)
+                Button(action: send) { Image(systemName: "arrow.up.circle.fill").font(.title) }
+                    .buttonStyle(.plain)
+                    .disabled(request.prompt.isEmpty)
+                    .accessibilityLabel(preview == nil ? "Prepare context" : "Send")
+                    .keyboardShortcut(.return, modifiers: .command)
+            }
         }
         .padding(14)
+        .onChange(of: request, initial: true) { _, request in
+            draft.refresh(request, prepare: state.prepareRoute(for:))
+        }
         .onAppear {
             // The window is not key yet at onAppear: set focus again once it is
             focused = true
@@ -347,9 +360,68 @@ struct InputBar: View {
         }
     }
 
+    private var request: DraftRequest { DraftRequest(text: draft.text, selectedTopic: state.selectedTopic) }
+
+    private func workingSet(_ preview: RoutePreview?) -> WorkingSet {
+        WorkingSet(suggestedIDs: preview?.decision.cardIDs ?? [], corrections: draft.corrections, history: state.contextHistory)
+    }
+
+    @ViewBuilder private func contextRow(_ context: WorkingSet, ready: Bool) -> some View {
+        if !context.cards.isEmpty || !request.prompt.isEmpty {
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(context.cards) { card in
+                        contextChip(card, pinned: context.isPinned(card.id))
+                    }
+                    if !request.prompt.isEmpty, !ready {
+                        ProgressView().controlSize(.mini)
+                        Text("Choosing context…")
+                    } else if context.cards.isEmpty {
+                        Text("No context cards")
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            .scrollIndicators(.hidden)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    private func contextChip(_ card: TaskCard, pinned: Bool) -> some View {
+        let title = card.title.isEmpty ? String(card.prompt.prefix(70)) : card.title
+        return HStack(spacing: 4) {
+            if pinned {
+                Label(title, systemImage: "pin.fill")
+                    .accessibilityLabel("Pinned: \(title)")
+                    .help(title)
+            } else {
+                Button { draft.pin(card.id) } label: { Label(title, systemImage: "arrow.uturn.backward") }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Pin \(title)")
+                    .help("Pin \(title) to draft")
+            }
+            Button { draft.remove(card.id) } label: { Image(systemName: "xmark").padding(3) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove \(title) from context")
+                .help("Remove from context")
+        }
+        .lineLimit(1)
+        .frame(maxWidth: 250)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(.quaternary, in: Capsule())
+    }
+
     private func send() {
-        state.submit(input.value)
-        input.value = ""
+        let request = request
+        guard !request.prompt.isEmpty else { return }
+        guard let preview = draft.preview(for: request) else {
+            draft.refresh(request, immediately: true, prepare: state.prepareRoute(for:))
+            return
+        }
+        state.submit(preview, context: workingSet(preview))
+        draft.reset()
     }
 }
 

@@ -85,13 +85,17 @@ final class Store {
         append(line, to: root.appendingPathComponent("log/\(day).md"))
     }
 
-    func recentLogLines(_ n: Int) -> [String] {
+    func recentLogLines(_ n: Int, excluding cardIDs: Set<String>) -> [String] {
         let dir = root.appendingPathComponent("log")
         let files = ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasSuffix(".md") }.sorted()
+        let suffixes = cardIDs.map { " (\($0))" }
         var lines: [String] = []
         for file in files.reversed() {
             let text = (try? String(contentsOf: dir.appendingPathComponent(file), encoding: .utf8)) ?? ""
-            lines = text.split(separator: "\n").map(String.init) + lines
+            let day = text.split(separator: "\n").filter { line in
+                !suffixes.contains(where: line.hasSuffix)
+            }
+            lines = day.map(String.init) + lines
             if lines.count >= n { break }
         }
         return Array(lines.suffix(n))

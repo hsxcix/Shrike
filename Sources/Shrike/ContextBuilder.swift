@@ -73,7 +73,7 @@ struct ContextBuilder {
     Use empty arrays when nothing applies. Write the card in the language of the prompt under "# Task".
     """
 
-    func build(prompt: String, topic: String, cards: [TaskCard]) -> String {
+    func build(prompt: String, topic: String, cards: [TaskCard], excluding removedIDs: Set<String>) -> String {
         var parts: [String] = ["# Shrike context"]
 
         let core = store.read("memory/core.md").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -91,7 +91,7 @@ struct ContextBuilder {
             parts.append("## Relevant earlier tasks\n\(rendered)")
         }
 
-        let log = store.recentLogLines(3)
+        let log = store.recentLogLines(3, excluding: removedIDs)
         if !log.isEmpty { parts.append("## Recent activity (all topics)\n" + log.joined(separator: "\n")) }
 
         parts.append("# Task\n\(prompt)")
