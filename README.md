@@ -17,8 +17,13 @@ Design and roadmap: [ARCHITECTURE.md](ARCHITECTURE.md).
     about 5k tokens per task. If the task needs tools or current data, the model replies
     with an escalation marker and Shrike reruns it in the full lane.
   - **full:** normal Claude Code with tools, skills and MCP, about 37k tokens of overhead.
-  Apple Intelligence picks the lane automatically; there is no setting for it. All flags are per call, so your
-  own Claude Code settings stay untouched. Works with Haiku, Sonnet, Opus and the default.
+  Apple Intelligence picks the lane automatically; there is no setting for it. All flags
+  are per call, so your own Claude Code settings stay untouched.
+- **Model per task, chosen by Apple Intelligence:** Haiku for trivial things, Sonnet for
+  normal ones, Opus for hard or important ones. Follow-ups never downgrade within a topic.
+  Start a prompt with `@opus`, `@sonnet` or `@haiku` to choose yourself. No settings menu.
+- The newest context card includes its full previous answer, so "make it shorter" edits
+  the real text without escalating
 - Reply language detected on-device (NaturalLanguage), so German notes don't pull
   English prompts into German
 - Task cards, daily log, raw transcripts and routing decisions as plain files in `~/Shrike`
@@ -53,7 +58,7 @@ macros need full Xcode, the code avoids `@State`, `@Observable` and `@Generable`
 
 Runs routing → context → executor → card and prints the card JSON.
 Point `SHRIKE_CLAUDE` at a fake script to test without using your Claude limits.
-`SHRIKE_MODEL` (haiku / sonnet / opus / default) and `SHRIKE_LANE` (auto / light / full)
+`SHRIKE_MODEL` (haiku / sonnet / opus) and `SHRIKE_LANE` (auto / light / full)
 override the settings for one selftest run without changing the app's settings.
 
 ```bash

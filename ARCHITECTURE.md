@@ -217,6 +217,18 @@ Measured with "how many km is a mile?" / a two-sentence explanation:
 - Reply language detected on-device and stated in the task.
 - Tested on Haiku, Sonnet, Opus and default: light answers, follow-ups, escalation, full lane.
 
+## Model choice (v0.3, 2026-11-17)
+- Router also returns `model` (haiku / sonnet / opus), instructed that difficulty, not tool
+  use, decides. Greedy decoding: the same prompt always gets the same decision.
+- On a 32-prompt EN/DE set: no hard task got too weak a model; misses go the safe way
+  (e.g. "install ffmpeg", "rename PDFs" → opus). Phrasing matters: "show git status, do not
+  change anything" → opus, "check my git status" → haiku.
+- Follow-ups never downgrade within a topic; `@opus` / `@sonnet` / `@haiku` prefix overrides.
+- Context cards from other topics (and stray inbox cards) are dropped; the newest card
+  carries its verbatim answer (≤ ~1k tokens) so text follow-ups stay in the light lane.
+- Measured chain (email → shorter → @opus warmer → German): 4.8k / 5.2k / 5.5k / 6.1k tokens,
+  all light lane; before the verbatim answer, step 4 escalated to full at 85k.
+
 ## Future: many models
 Support models beyond Claude (other providers, local MLX models) behind the
 `Executor` protocol, and pick the model per task. Idea: benchmark models on Shrike's
