@@ -7,6 +7,22 @@ final class AppState: ObservableObject {
     @Published var selectedTopic: String? = Topic.all
     @Published var claudeProblem: String?
     @Published var routerStatus = ""
+    /// Context cards briefly highlighted after clicking a card's context chip.
+    @Published var highlighted: Set<String> = []
+    /// Card the timeline should scroll to (set by the context chip).
+    @Published var jumpTarget: String?
+
+    func showContext(of card: TaskCard) {
+        let ids = card.follows.filter { id in cards.contains { $0.id == id } }
+        guard let first = ids.first else { return }
+        // Context can live in another topic: switch to All so the cards are visible
+        if !visibleCards.contains(where: { $0.id == first }) { selectedTopic = Topic.all }
+        highlighted = Set(ids)
+        jumpTarget = first
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            if self?.highlighted == Set(ids) { self?.highlighted = [] }
+        }
+    }
     private(set) var savedIDs: Set<String> = []
 
     /// Model is decided by the router; "@opus" etc. at the start of a prompt overrides it.

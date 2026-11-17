@@ -1,7 +1,7 @@
 # Shrike: notes for Claude
 
 Read this first for any Shrike task, and keep it up to date here.
-Design and history: ARCHITECTURE.md. Usage: README.md. Test tools: Tests/README.md.
+Design and history: ARCHITECTURE.md. Plan: ROADMAP.md (working set, files, router; tick items off there). Usage: README.md. Test tools: Tests/README.md.
 
 ## What it is
 Chat-free macOS AI app: one input field, Apple Intelligence (on-device) routes each prompt
@@ -47,5 +47,4 @@ Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUs
 - On-device engine: weak German rewrites, short English follow-ups can switch the language.
 - Full lane always ~37k tokens of Claude Code overhead; light lane ~5k (mostly
   ~/.claude/CLAUDE.md). Possible: include CLAUDE.md only when relevant.
-- Not built yet: inline clarifications, notifications, policy.yaml, editing topic memory,
-  hotkey panel, mind-map view, more model providers + benchmarks per task type.
+- Not built yet: see ROADMAP.md (also policy.yaml).

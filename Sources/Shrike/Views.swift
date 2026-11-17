@@ -107,11 +107,16 @@ struct Timeline: View {
                         CardView(card: card, showTopic: state.selectedTopic == Topic.all).id(card.id)
                     }
                 }
-                .padding([.horizontal, .top], 20)
-                .padding(.bottom, 14)   // same gap as between the cards
+                .padding(.horizontal, 20)
+                .padding(.vertical, 14)   // top/bottom = gap between the cards
                 // Anchor below the padding (no stack spacing), so the last card shows its margin
                 Color.clear.frame(height: 0).id(Self.bottom)
             }
+            }
+            .onChange(of: state.jumpTarget) { _, id in
+                guard let id else { return }
+                withAnimation { proxy.scrollTo(id, anchor: .top) }
+                state.jumpTarget = nil
             }
             .onChange(of: cards.last?.id) { _, _ in
                 withAnimation { proxy.scrollTo(Self.bottom, anchor: .bottom) }
@@ -172,7 +177,10 @@ struct CardView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(
+            state.highlighted.contains(card.id) ? Color.accentColor : Color.primary.opacity(0.08),
+            lineWidth: state.highlighted.contains(card.id) ? 2 : 1))
+        .animation(.easeOut(duration: 0.3), value: state.highlighted.contains(card.id))
         .contextMenu { menu }
     }
 
@@ -180,6 +188,15 @@ struct CardView: View {
         HStack(spacing: 8) {
             Text(card.createdAt, format: .dateTime.day().month().hour().minute())
             if showTopic { Text(Topic(slug: card.topic, count: 0).displayName).padding(.horizontal, 6).background(Capsule().fill(.quaternary)) }
+            if !contextCards.isEmpty {
+                Button { state.showContext(of: card) } label: {
+                    Label(contextCards.count == 1 ? "1 card" : "\(contextCards.count) cards", systemImage: "arrow.uturn.backward")
+                        .padding(.horizontal, 6).background(Capsule().fill(.quaternary))
+                }
+                .buttonStyle(.plain)
+                .help("Context used:\n" + contextCards.map { "• " + ($0.title.isEmpty ? String($0.prompt.prefix(70)) : $0.title) }.joined(separator: "\n")
+                      + "\nClick to show them.")
+            }
             Spacer()
             statusBadge
         }
@@ -202,10 +219,31 @@ struct CardView: View {
 
     private var doneText: String {
         var parts = ["done"]
-        if !card.lane.isEmpty { parts.append(card.lane) }
+        if card.lane == "local" {
+            parts.append("Apple Intelligence")
+        } else {
+            if !modelName.isEmpty { parts.append(modelName) }
+            if !card.lane.isEmpty { parts.append(card.lane) }
+        }
         if card.tokens > 0 { parts.append(card.tokens >= 1000 ? String(format: "%.1fk tok", Double(card.tokens) / 1000) : "\(card.tokens) tok") }
         if card.costUSD > 0 { parts.append(String(format: "≈$%.3f API-equiv.", card.costUSD)) }
         return parts.joined(separator: " · ")
+    }
+
+    /// "Haiku", or "@Haiku" when the user picked it (@ prefix or engine menu), not the router.
+    private var modelName: String {
+        var name = card.tier
+        if name.isEmpty, !card.model.isEmpty {   // older cards: derive from the model id
+            name = ["opus", "sonnet", "haiku"].first { card.model.contains($0) } ?? card.model
+        }
+        guard !name.isEmpty else { return "" }
+        name = name.prefix(1).uppercased() + name.dropFirst()
+        return ["@override", "menu"].contains(card.tierSource) ? "@" + name : name
+    }
+
+    /// Context cards that still exist (deleted ones are skipped).
+    private var contextCards: [TaskCard] {
+        card.follows.compactMap { id in state.cards.first { $0.id == id } }
     }
 
     private var running: some View {
