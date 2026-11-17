@@ -58,4 +58,8 @@ Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUs
 - Full lane may write anywhere (incl. ~/.claude/CLAUDE.md, which tells Claude to self-update).
   User decided 2026-11-17: no deny rules/sandbox for now, editing other files can be wanted.
   Light lane stays tool-free.
+- Router direction (decided 2026-11-17): keep Apple FM as default, make the router
+  swappable (local 8-14B via Ollama/LM Studio, Haiku API only for unsure cases, never
+  `claude -p` as router), compare on an eval set first. Prefer focused yes/no model
+  questions over hardcoded word lists (e.g. follow-up detection). See ROADMAP Phase 1/3.
 - Not built yet: see ROADMAP.md (also policy.yaml).
