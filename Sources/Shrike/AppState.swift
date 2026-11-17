@@ -12,9 +12,8 @@ final class AppState: ObservableObject {
     @Published var model = UserDefaults.standard.string(forKey: "model") ?? "default" {
         didSet { UserDefaults.standard.set(model, forKey: "model") }
     }
-    @Published var laneMode = UserDefaults.standard.string(forKey: "laneMode") ?? "auto" {
-        didSet { UserDefaults.standard.set(laneMode, forKey: "laneMode") }
-    }
+    /// Lane is decided by the router (Apple Intelligence). Only the selftest can force one.
+    var laneMode = "auto"
     @Published var permissionMode = UserDefaults.standard.string(forKey: "permissionMode") ?? "auto" {
         didSet { UserDefaults.standard.set(permissionMode, forKey: "permissionMode") }
     }

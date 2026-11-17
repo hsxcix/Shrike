@@ -291,13 +291,11 @@ struct Toolbar: ToolbarContent {
     @EnvironmentObject var state: AppState
 
     static let models = [("default", "Default model"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku")]
-    static let lanes = [("auto", "Lane: auto"), ("light", "Lane: light"), ("full", "Lane: full")]
     static let modes = [("auto", "Auto"), ("acceptEdits", "Accept edits"), ("plan", "Plan only"), ("bypassPermissions", "Bypass (risky)")]
 
     var body: some ToolbarContent {
         ToolbarItemGroup {
             choice(Self.models, current: state.model, icon: "cpu", help: "Claude model for new tasks") { state.model = $0 }
-            choice(Self.lanes, current: state.laneMode, icon: "road.lanes", help: "Light = no tools, small context. Full = Claude Code with tools. Auto = router decides.") { state.laneMode = $0 }
             choice(Self.modes, current: state.permissionMode, icon: "lock.shield", help: "Claude Code permission mode for new tasks") { state.permissionMode = $0 }
             Button { NSWorkspace.shared.open(state.store.root) } label: { Image(systemName: "folder") }
                 .help("Open ~/Shrike")

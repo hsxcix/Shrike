@@ -17,7 +17,7 @@ Design and roadmap: [ARCHITECTURE.md](ARCHITECTURE.md).
     about 5k tokens per task. If the task needs tools or current data, the model replies
     with an escalation marker and Shrike reruns it in the full lane.
   - **full:** normal Claude Code with tools, skills and MCP, about 37k tokens of overhead.
-  The router picks the lane; the toolbar can force one. All flags are per call, so your
+  Apple Intelligence picks the lane automatically; there is no setting for it. All flags are per call, so your
   own Claude Code settings stay untouched. Works with Haiku, Sonnet, Opus and the default.
 - Reply language detected on-device (NaturalLanguage), so German notes don't pull
   English prompts into German
