@@ -7,6 +7,8 @@ Design and history: ARCHITECTURE.md. Plan: ROADMAP.md (working set, files, route
 Chat-free macOS AI app: one input field, Apple Intelligence (on-device) routes each prompt
 (topic, earlier task cards as context, lane, Claude model), the user's own Claude Code CLI
 (`claude -p`, Claude Pro subscription) executes. History = task cards in `~/Shrike`, no chats.
+Vision: Shrike as the only interface (ask, get an answer; graph, web, models, Mac actions).
+Next big feature: knowledge graph from cards (facts in English, sourced), see ROADMAP Phase 4.
 Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUsageBar).
 
 ## Code map (Sources/Shrike)

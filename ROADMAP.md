@@ -4,6 +4,11 @@ Goal: the flow of a chat (vague follow-ups, "this", "and the other one", dropped
 without chats. The unit stays the task card; continuity comes from a visible, editable
 **working set** instead of a chat thread.
 
+Long-term vision: Shrike becomes the only interface. Ask a question, get an answer, from
+the knowledge graph, the web or other models; no more digging through Finder, apps or
+chats. Taken to the extreme: a fullscreen prompt for everything ("what time is it",
+"which Wi-Fi networks are around", "connect to that one").
+
 ## The core idea: a working set instead of a chat
 
 A chat works because "the context" is obvious: everything above. Shrike has to guess, so
@@ -59,8 +64,50 @@ Drop, paste (⌘V) or drag into the input; no "attach to message" dialog.
 - [ ] Tune the `Lesson` thresholds on real history (simpler-than-picked, rephrase window)
 - [ ] Later: LoRA adapter for the on-device model, trained on the logged corrections
 
-## Phase 4: beyond the window
+## Phase 4: knowledge graph (Zettelkasten, Karpathy-style LLM wiki)
+Cards are the raw log. In the background, a cheap model distills them into small linked
+nodes; the next prompt pulls only the nodes it needs. The graph may grow as large as it
+likes: the model never reads all of it, it enters via retrieval and follows links.
+
+**Node types** (plain Markdown files with front matter and `[[links]]`, Obsidian-compatible,
+in `~/Shrike/graph/`):
+- **Card** = source node (exists already). `result`, `decisions` and `open` are the raw
+  material for facts. Prompt and answer stay together; a bare prompt carries little info.
+- **Fact** = one atomic statement, written by the model for the model. **English** by
+  default (language does not matter, the user never reads these directly; Shrike answers
+  in the user's language). Every fact links to its source card or URL.
+- **Source** = a web page or document with URL and the claims it supports, created when a
+  task looked something up. The model already knows general knowledge, but not *where* it
+  stands; a link makes answers checkable.
+- **Hub** = topic, project, person, place (structure note). Links to its facts; summary
+  maintained by the model (replaces Phase 3 "topic memory").
+
+**What to store:** first what only the user's life contains (projects and their state,
+decisions, preferences, people, open tasks, where files are). General knowledge only as a
+Source node with a link, never as an uncited fact.
+
+**Pipeline per new card** (background, batched, never blocks the answer):
+- [ ] Extract candidate facts and sources from the card (Haiku; on-device model is too
+  weak for German input and nuance, try it again later or with a custom local model)
+- [ ] Find neighbours with on-device embeddings (`NLEmbedding` / `NLContextualEmbedding`, free)
+- [ ] Cheap model decides per candidate: **new / updates existing / contradicts**, sets
+  links and hubs. Update instead of append, or the graph fills with duplicates
+- [ ] Contradictions keep both facts, newer one wins, older one marked superseded with link
+- [ ] Nightly lint: stale, duplicate, orphaned and unsourced nodes (Haiku or local)
+
+**Retrieval:**
+- [ ] Embeddings pick entry nodes, then follow 1-2 link hops; compact facts go into the
+  context, full cards only on demand
+- [ ] Working-set chips (Phase 1) also show graph nodes used, so context stays visible
+- [ ] Measure: answers with graph context vs. cards only, tokens per task
+
+**Later:** graph view (or just open `~/Shrike/graph` in Obsidian), import of existing notes
+and files as Source nodes, per-node "forget".
+
+## Phase 5: beyond the window
 - [ ] Global hotkey panel (type or drop a file from anywhere, e.g. screenshot → ask)
 - [ ] Notifications when long tasks finish; inline clarifying questions on the card
 - [ ] Mind-map / thread view built from `follows` links (the "chat" view, computed)
-- [ ] More model providers, benchmarks per task type
+- [ ] More model providers (other frontier APIs, custom local models), benchmarks per task type
+- [ ] System actions as tools (time, Wi-Fi scan/connect, open/find files, settings) so
+  everyday Mac tasks run through the prompt; fullscreen "terminal" mode
