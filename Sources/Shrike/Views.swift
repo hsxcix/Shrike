@@ -170,7 +170,7 @@ struct CardView: View {
                 ProgressView().controlSize(.small)
                 Button("Stop") { state.cancel(card.id) }.buttonStyle(.link)
             }
-        case .done: Label(card.costUSD > 0 ? String(format: "done · $%.3f", card.costUSD) : "done", systemImage: "checkmark.circle")
+        case .done: Label(card.costUSD > 0 ? String(format: "done · ≈$%.2f API-equiv.", card.costUSD) : "done", systemImage: "checkmark.circle")
         case .failed: Label("failed", systemImage: "exclamationmark.triangle").foregroundStyle(.red)
         case .cancelled: Label("stopped", systemImage: "stop.circle")
         }
