@@ -1,0 +1,312 @@
+import SwiftUI
+import AppKit
+
+@main
+struct ShrikeApp: App {
+    @StateObject private var state = AppState()
+
+    init() {
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--selftest"), i + 1 < args.count {
+            NSApplication.shared.setActivationPolicy(.prohibited)
+            let root = i + 2 < args.count ? URL(fileURLWithPath: args[i + 2]) : nil
+            Task { @MainActor in
+                await AppState.runSelfTest(prompt: args[i + 1], root: root)
+                exit(0)
+            }
+            return
+        }
+        // Started as a bare executable: make it a regular app with a Dock icon and focus.
+        NSApplication.shared.setActivationPolicy(.regular)
+        DispatchQueue.main.async { NSApplication.shared.activate() }
+    }
+
+    var body: some Scene {
+        WindowGroup("Shrike") {
+            ContentView().environmentObject(state)
+                .frame(minWidth: 760, minHeight: 480)
+        }
+        .defaultSize(width: 1100, height: 760)
+    }
+}
+
+struct ContentView: View {
+    @EnvironmentObject var state: AppState
+
+    var body: some View {
+        NavigationSplitView {
+            Sidebar()
+                .navigationSplitViewColumnWidth(min: 180, ideal: 220)
+        } detail: {
+            VStack(spacing: 0) {
+                if let problem = state.claudeProblem { Banner(text: problem) }
+                Timeline()
+                Divider()
+                InputBar()
+            }
+            .navigationTitle(title)
+            .navigationSubtitle(state.routerStatus)
+            .toolbar { Toolbar() }
+        }
+    }
+
+    var title: String {
+        guard let sel = state.selectedTopic, sel != Topic.all else { return "All topics" }
+        return Topic(slug: sel, count: 0).displayName
+    }
+}
+
+// MARK: Sidebar
+
+struct Sidebar: View {
+    @EnvironmentObject var state: AppState
+
+    var body: some View {
+        List(selection: $state.selectedTopic) {
+            Label("All", systemImage: "square.stack").tag(Topic.all)
+            Section("Topics") {
+                ForEach(state.topics) { t in
+                    HStack {
+                        Label(t.displayName, systemImage: t.slug == Topic.inbox ? "tray" : "number")
+                        Spacer()
+                        if t.count > 0 { Text("\(t.count)").foregroundStyle(.secondary).monospacedDigit() }
+                    }
+                    .tag(t.slug)
+                }
+            }
+        }
+    }
+}
+
+// MARK: Timeline
+
+struct Timeline: View {
+    @EnvironmentObject var state: AppState
+
+    var body: some View {
+        let cards = state.visibleCards
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    if cards.isEmpty { EmptyHint() }
+                    ForEach(cards) { card in
+                        CardView(card: card, showTopic: state.selectedTopic == Topic.all).id(card.id)
+                    }
+                }
+                .padding(20)
+            }
+            .onChange(of: cards.last?.id) { _, id in
+                if let id { withAnimation { proxy.scrollTo(id, anchor: .bottom) } }
+            }
+            .onChange(of: cards.last?.steps.count) { _, _ in
+                if let id = cards.last?.id { proxy.scrollTo(id, anchor: .bottom) }
+            }
+            .onAppear { if let id = cards.last?.id { proxy.scrollTo(id, anchor: .bottom) } }
+        }
+    }
+}
+
+struct EmptyHint: View {
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "bird").font(.system(size: 40)).foregroundStyle(.tertiary)
+            Text("Just type below. Shrike picks the topic and the context.")
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 120)
+    }
+}
+
+struct CardView: View {
+    @EnvironmentObject var state: AppState
+    let card: TaskCard
+    let showTopic: Bool
+    @StateObject private var ui = Box(false)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header
+            Text(card.prompt).font(.body.weight(.semibold)).textSelection(.enabled)
+
+            if card.isRunning {
+                running
+            } else {
+                if !card.answer.isEmpty {
+                    Text(markdown(card.answer)).textSelection(.enabled)
+                        .foregroundStyle(card.status == .failed ? .red : .primary)
+                }
+                facts
+            }
+
+            if !card.steps.isEmpty || !card.follows.isEmpty {
+                DisclosureGroup(isExpanded: $ui.value) { details } label: {
+                    Text("Details").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.08)))
+        .contextMenu { menu }
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Text(card.createdAt, format: .dateTime.day().month().hour().minute())
+            if showTopic { Text(Topic(slug: card.topic, count: 0).displayName).padding(.horizontal, 6).background(Capsule().fill(.quaternary)) }
+            Spacer()
+            statusBadge
+        }
+        .font(.caption).foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder private var statusBadge: some View {
+        switch card.status {
+        case .routing: Label("routing", systemImage: "arrow.triangle.branch")
+        case .running:
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Button("Stop") { state.cancel(card.id) }.buttonStyle(.link)
+            }
+        case .done: Label(card.costUSD > 0 ? String(format: "done · $%.3f", card.costUSD) : "done", systemImage: "checkmark.circle")
+        case .failed: Label("failed", systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+        case .cancelled: Label("stopped", systemImage: "stop.circle")
+        }
+    }
+
+    private var running: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(Array(card.steps.suffix(6).enumerated()), id: \.offset) { _, s in
+                Text("› " + s).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+            }
+            if card.steps.isEmpty { Text(card.status == .routing ? "Choosing topic and context…" : "Working…").font(.caption).foregroundStyle(.secondary) }
+        }
+    }
+
+    @ViewBuilder private var facts: some View {
+        if !card.changed.isEmpty || !card.open.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                if !card.changed.isEmpty {
+                    Label(card.changed.map { ($0 as NSString).lastPathComponent }.joined(separator: ", "), systemImage: "doc.badge.ellipsis")
+                }
+                ForEach(card.open, id: \.self) { Label($0, systemImage: "circle.dashed") }
+            }
+            .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if !card.follows.isEmpty { Text("Context cards: \(card.follows.joined(separator: ", "))") }
+            Text("Router: \(card.router)\(card.model.isEmpty ? "" : " · Model: \(card.model)")")
+            ForEach(Array(card.steps.enumerated()), id: \.offset) { _, s in Text("› " + s).lineLimit(2) }
+        }
+        .font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+        .padding(.top, 4)
+    }
+
+    @ViewBuilder private var menu: some View {
+        Menu("Move to topic") {
+            ForEach(state.topics.filter { $0.slug != card.topic }) { t in
+                Button(t.displayName) { state.move(card.id, to: t.slug) }
+            }
+        }
+        Button("Show transcript in Finder") {
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: card.raw)])
+        }
+        Button("Copy answer") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(card.answer, forType: .string)
+        }
+        Divider()
+        Button("Delete card", role: .destructive) { state.delete(card.id) }.disabled(card.isRunning)
+    }
+
+    private func markdown(_ s: String) -> AttributedString {
+        (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
+    }
+}
+
+// MARK: Input, banner, toolbar
+
+struct InputBar: View {
+    @EnvironmentObject var state: AppState
+    @StateObject private var input = Box("")
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 10) {
+            TextField("Just type…", text: $input.value, axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(.title3)
+                .lineLimit(1...10)
+                .focused($focused)
+                .onSubmit(send)
+            Button(action: send) { Image(systemName: "arrow.up.circle.fill").font(.title) }
+                .buttonStyle(.plain)
+                .disabled(input.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .keyboardShortcut(.return, modifiers: .command)
+        }
+        .padding(14)
+        .onAppear { focused = true }
+    }
+
+    private func send() {
+        state.submit(input.value)
+        input.value = ""
+    }
+}
+
+struct Banner: View {
+    @EnvironmentObject var state: AppState
+    let text: String
+    var body: some View {
+        HStack {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+            Text(text).textSelection(.enabled)
+            Spacer()
+            Button("Check again") { Task { await state.recheckClaude() } }
+        }
+        .padding(10)
+        .background(.yellow.opacity(0.12))
+    }
+}
+
+struct Toolbar: ToolbarContent {
+    @EnvironmentObject var state: AppState
+
+    static let models = [("default", "Default model"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku")]
+    static let modes = [("auto", "Auto"), ("acceptEdits", "Accept edits"), ("plan", "Plan only"), ("bypassPermissions", "Bypass (risky)")]
+
+    var body: some ToolbarContent {
+        ToolbarItemGroup {
+            choice(Self.models, current: state.model, icon: "cpu", help: "Claude model for new tasks") { state.model = $0 }
+            choice(Self.modes, current: state.permissionMode, icon: "lock.shield", help: "Claude Code permission mode for new tasks") { state.permissionMode = $0 }
+            Button { NSWorkspace.shared.open(state.store.root) } label: { Image(systemName: "folder") }
+                .help("Open ~/Shrike")
+        }
+    }
+
+    private func choice(_ options: [(String, String)], current: String, icon: String, help: String,
+                        set: @escaping (String) -> Void) -> some View {
+        Menu {
+            ForEach(options, id: \.0) { key, label in
+                Button { set(key) } label: {
+                    if key == current { Label(label, systemImage: "checkmark") } else { Text(label) }
+                }
+            }
+        } label: {
+            Label(options.first { $0.0 == current }?.1 ?? current, systemImage: icon).labelStyle(.titleAndIcon)
+        }
+        .fixedSize()
+        .help(help)
+    }
+}
+
+/// Local view state without the @State macro (the macro plugin needs full Xcode).
+final class Box<T>: ObservableObject {
+    @Published var value: T
+    init(_ value: T) { self.value = value }
+}

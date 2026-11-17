@@ -1,0 +1,4 @@
+.build/
+Shrike.app/
+*.zip
+.DS_Store

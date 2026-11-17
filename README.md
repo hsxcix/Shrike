@@ -1,0 +1,58 @@
+# Shrike
+
+A chat-free AI app for macOS. You type into one field; Shrike picks the topic and the
+context itself and runs the task. No chats, no "start a new chat to save tokens":
+each prompt gets a small, freshly built context from **task cards** of earlier tasks.
+
+Design and roadmap: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## v0.1
+
+- App window: topic sidebar, timeline of task cards per topic, one input field
+- **Router:** Apple Foundation Models (on-device, free) picks or creates the topic and
+  the earlier cards a prompt depends on; fallback without Apple Intelligence
+- **Executor:** your own Claude Code CLI in headless mode (`claude -p`), on your own
+  Claude subscription (personal use only)
+- Task cards, daily log, raw transcripts and routing decisions as plain files in `~/Shrike`
+- Right-click a card: move to another topic (logged as router training signal),
+  show transcript, copy answer, delete
+
+## Setup
+
+1. Apple Intelligence on (Systemeinstellungen → Apple Intelligence & Siri).
+2. Claude Code CLI installed and logged in:
+   ```bash
+   curl -fsSL https://claude.ai/install.sh | bash
+   ```
+   ```bash
+   claude
+   ```
+   Log in once, then quit it. Shrike finds `claude` in `~/.local/bin`, Homebrew,
+   or `SHRIKE_CLAUDE`.
+3. Build and start:
+   ```bash
+   ./build.sh
+   ```
+
+Needs only the Command Line Tools (no Xcode). Because the SwiftUI/FoundationModels
+macros need full Xcode, the code avoids `@State`, `@Observable` and `@Generable`.
+
+## Test without the UI
+
+```bash
+.build/release/Shrike --selftest "Make the AIUsageBar icon sharper" /tmp/shrike-test
+```
+
+Runs routing → context → executor → card and prints the card JSON.
+Point `SHRIKE_CLAUDE` at a fake script to test without using your Claude limits.
+
+## Data (`~/Shrike`)
+
+```
+memory/core.md            extra facts for every task (~/.claude/CLAUDE.md loads anyway)
+memory/topics/<topic>.md  optional per-topic memory, you can write these by hand
+cards/YYYY/MM/<id>.json   task cards
+log/YYYY-MM-DD.md         one line per task
+raw/<id>.jsonl            full Claude Code stream for each task
+routing/YYYY-MM.jsonl     router decisions and manual corrections (future training data)
+```
