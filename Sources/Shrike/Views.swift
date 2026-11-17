@@ -9,7 +9,9 @@ struct ShrikeApp: App {
         let args = CommandLine.arguments
         if args.contains("--routetest") {
             NSApplication.shared.setActivationPolicy(.prohibited)
-            Task { @MainActor in await AppState.runRouteTest(); exit(0) }
+            let i = args.firstIndex(of: "--routetest")!
+            let root = i + 1 < args.count ? URL(fileURLWithPath: args[i + 1]) : nil
+            Task { @MainActor in await AppState.runRouteTest(root: root); exit(0) }
             return
         }
         if let i = args.firstIndex(of: "--selftest"), i + 1 < args.count {
@@ -250,7 +252,8 @@ struct InputBar: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 10) {
+        HStack(alignment: .center, spacing: 10) {
+            EngineMenu()
             TextField("Just type…   (start with @opus, @sonnet or @haiku to pick the model)", text: $input.value, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.title3)
@@ -320,4 +323,52 @@ struct Toolbar: ToolbarContent {
 final class Box<T>: ObservableObject {
     @Published var value: T
     init(_ value: T) { self.value = value }
+}
+
+
+/// Which engine answers: Auto (Apple Intelligence routes to the right Claude model),
+/// on-device only, or a fixed Claude model as an override.
+struct EngineMenu: View {
+    @EnvironmentObject var state: AppState
+
+    static func name(_ engine: String) -> String {
+        switch engine {
+        case "local": return "Apple Intelligence only"
+        case "haiku": return "Claude Haiku"
+        case "sonnet": return "Claude Sonnet"
+        case "opus": return "Claude Opus"
+        default: return "Auto"
+        }
+    }
+
+    var body: some View {
+        Menu {
+            item("auto", "Auto", "Apple Intelligence picks lane and Claude model")
+            item("local", "Apple Intelligence only", "Answer on-device: free, private, offline, no tools")
+                .disabled(!AppleRouter.isAvailable)
+            Divider()
+            Section("Claude (always use)") {
+                item("haiku", "Claude Haiku", "fast, cheapest")
+                item("sonnet", "Claude Sonnet", "balanced")
+                item("opus", "Claude Opus", "strongest")
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: state.engine == "local" ? "apple.intelligence" : "sparkles")
+                Text(Self.name(state.engine))
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 6)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("Which model answers. Start a prompt with @opus, @sonnet or @haiku to override once.")
+    }
+
+    private func item(_ key: String, _ title: String, _ subtitle: String) -> some View {
+        Button { state.engine = key } label: {
+            if state.engine == key { Label(title, systemImage: "checkmark") } else { Text(title) }
+            Text(subtitle)
+        }
+    }
 }

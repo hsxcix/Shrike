@@ -93,10 +93,11 @@ struct AppleRouter: Router {
         If unsure between two, choose the stronger one.
         """
         let list = candidates.suffix(12).map { "- \($0.header)" }.joined(separator: "\n")
+        let examples = Self.examples(for: prompt, in: candidates)
         let request = """
         Existing topics: \(topics.joined(separator: ", "))
         Currently selected topic: \(hint ?? "(nothing selected)")
-
+        \(examples.isEmpty ? "" : "\nSimilar earlier prompts and the decision that turned out right (follow these):\n" + examples + "\n")
         Recent task cards (oldest first):
         \(list.isEmpty ? "(none)" : list)
 
@@ -111,7 +112,63 @@ struct AppleRouter: Router {
         let lane = Lane(rawValue: (try? response.content.value(String.self, forProperty: "lane")) ?? "full") ?? .full
         let model = ModelTier(rawValue: (try? response.content.value(String.self, forProperty: "model")) ?? "sonnet") ?? .sonnet
         let known = Set(candidates.map(\.id))
-        return RouteDecision(topic: topic, cardIDs: ids.filter(known.contains), lane: lane, model: model, router: name)
+        var decision = RouteDecision(topic: topic, cardIDs: ids.filter(known.contains), lane: lane, model: model, router: name)
+        // Guard against being pulled into an unrelated existing topic: no cards attached and no
+        // shared words with anything in that topic → inbox.
+        if decision.topic != Topic.inbox, decision.cardIDs.isEmpty {
+            let topicCards = candidates.filter { $0.topic == decision.topic }
+            if !topicCards.isEmpty {
+                let topicWords = topicCards.reduce(Self.words(decision.topic.replacingOccurrences(of: "-", with: " "))) {
+                    $0.union(Self.words($1.prompt + " " + $1.title))
+                }
+                if Self.words(prompt).isDisjoint(with: topicWords) {
+                    decision.topic = Topic.inbox
+                    decision.router += "+unrelated"
+                }
+            }
+        }
+        // The small model doesn't always follow examples: a very similar earlier prompt decides
+        // lane and model directly (nearest neighbour on the user's own corrected history).
+        if let (twin, score) = Self.nearest(prompt, in: candidates, k: 1).first, score >= 0.35,
+           let tier = ModelTier(rawValue: twin.tier) {
+            decision.lane = twin.lane.hasSuffix("full") ? .full : .light
+            decision.model = tier
+            decision.router += "+twin"
+        }
+        return decision
+    }
+}
+
+extension AppleRouter {
+    /// Few-shot examples from the user's own history: the most similar earlier prompts with the
+    /// decision that turned out right (topic after manual moves, lane after escalation,
+    /// model incl. @overrides). Free and on-device; improves as Shrike gets used.
+    static func examples(for prompt: String, in history: [TaskCard], k: Int = 4) -> String {
+        nearest(prompt, in: history, k: k).map { card, _ in
+            let lane = card.lane.hasSuffix("full") ? "full" : "light"
+            return "- \"\(card.prompt.prefix(120))\" → topic=\(card.topic), lane=\(lane), model=\(card.tier)"
+        }.joined(separator: "\n")
+    }
+
+    static func nearest(_ prompt: String, in history: [TaskCard], k: Int = 4) -> [(TaskCard, Double)] {
+        let query = words(prompt)
+        guard !query.isEmpty else { return [] }
+        return history.filter { $0.status == .done && !$0.tier.isEmpty && $0.tierSource != "env" && $0.tierSource != "menu" }
+            .map { card -> (TaskCard, Double) in
+                let w = words(card.prompt)
+                let overlap = Double(query.intersection(w).count)
+                return (card, overlap / Double(max(1, query.union(w).count)))
+            }
+            .filter { $0.1 >= 0.15 }
+            .sorted { $0.1 > $1.1 }
+            .prefix(k).map { $0 }
+    }
+
+    static func words(_ text: String) -> Set<String> {
+        let stop: Set<String> = ["the", "and", "for", "you", "your", "with", "what", "how", "can", "this", "that",
+                                 "der", "die", "das", "und", "ist", "ein", "eine", "mit", "für", "wie", "was", "mir"]
+        return Set(text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+            .filter { $0.count > 2 && !stop.contains($0) })
     }
 }
 

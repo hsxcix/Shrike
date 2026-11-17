@@ -82,7 +82,8 @@ struct ContextBuilder {
         if !log.isEmpty { parts.append("## Recent activity (all topics)\n" + log.joined(separator: "\n")) }
 
         parts.append("# Task\n\(prompt)")
-        if let lang = Self.languageName(of: prompt) {
+        // Short follow-ups ("make it shorter") are about a text whose language should win.
+        if prompt.split(separator: " ").count >= 5, let lang = Self.languageName(of: prompt) {
             parts.append("(Reply and write the card in \(lang), the language of this task.)")
         }
         return parts.joined(separator: "\n\n")

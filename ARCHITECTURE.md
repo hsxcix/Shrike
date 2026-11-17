@@ -229,6 +229,18 @@ Measured with "how many km is a mile?" / a two-sentence explanation:
 - Measured chain (email → shorter → @opus warmer → German): 4.8k / 5.2k / 5.5k / 6.1k tokens,
   all light lane; before the verbatim answer, step 4 escalated to full at 85k.
 
+## History and engines (v0.4, 2026-11-17)
+- Few-shot: up to 4 most similar earlier prompts (word overlap ≥ 0.15) with their corrected
+  outcome go into the router prompt. Twin rule: overlap ≥ 0.35 sets lane and model directly,
+  because the 3B model does not reliably follow examples.
+- Unrelated-topic guard: an existing topic with no attached cards and no shared words → inbox.
+- Test (fake history): "install ffmpeg" opus→haiku, "rename PDFs" opus→sonnet,
+  "time in Tokyo" light→full; 32-prompt set without history unchanged.
+- Engine menu in the input bar (toolbar menus collapse to icons on current macOS):
+  auto / local (AppleLocalExecutor: on-device answer + guided card) / haiku / sonnet / opus.
+- Local engine gets the user's macOS name; reply language hint only for prompts with
+  ≥ 5 words, so short follow-ups keep the language of the text they edit.
+
 ## Future: many models
 Support models beyond Claude (other providers, local MLX models) behind the
 `Executor` protocol, and pick the model per task. Idea: benchmark models on Shrike's

@@ -21,7 +21,13 @@ Design and roadmap: [ARCHITECTURE.md](ARCHITECTURE.md).
   are per call, so your own Claude Code settings stay untouched.
 - **Model per task, chosen by Apple Intelligence:** Haiku for trivial things, Sonnet for
   normal ones, Opus for hard or important ones. Follow-ups never downgrade within a topic.
-  Start a prompt with `@opus`, `@sonnet` or `@haiku` to choose yourself. No settings menu.
+  Start a prompt with `@opus`, `@sonnet` or `@haiku` to choose yourself.
+- **Engine menu** (left of the input field): **Auto** (default, as above), **Apple
+  Intelligence only** (answers on-device: free, private, offline, no tools, ~4k context),
+  then **Claude Haiku / Sonnet / Opus** to always use one model. `@model` in a prompt wins.
+- **Learns from your history:** the router sees your most similar earlier prompts with the
+  decision that turned out right (topic after manual moves, lane after escalation, model
+  incl. `@` overrides). A near-identical earlier prompt decides lane and model directly.
 - The newest context card includes its full previous answer, so "make it shorter" edits
   the real text without escalating
 - Reply language detected on-device (NaturalLanguage), so German notes don't pull
@@ -65,7 +71,9 @@ override the settings for one selftest run without changing the app's settings.
 .build/release/Shrike --routetest < prompts.txt
 ```
 
-Routes one prompt per line (topic + lane) with Apple Intelligence, no Claude calls.
+Routes one prompt per line (model, lane, topic) with Apple Intelligence, no Claude calls.
+Add a data dir (`--routetest ~/Shrike`) to route with that history and its few-shot examples.
+`SHRIKE_ENGINE=local` runs a selftest fully on-device (no Claude usage).
 
 ## Data (`~/Shrike`)
 

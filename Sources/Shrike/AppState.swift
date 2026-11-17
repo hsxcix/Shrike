@@ -12,6 +12,12 @@ final class AppState: ObservableObject {
     /// Model is decided by the router; "@opus" etc. at the start of a prompt overrides it.
     /// Only the selftest can force one here (SHRIKE_MODEL).
     var modelOverride: ModelTier?
+
+    /// Engine menu: "auto" (Apple Intelligence routes to Claude), "local" (answer on-device only),
+    /// or a fixed Claude model ("haiku" / "sonnet" / "opus"). "@opus" in a prompt still wins.
+    @Published var engine = UserDefaults.standard.string(forKey: "engine") ?? "auto" {
+        didSet { UserDefaults.standard.set(engine, forKey: "engine") }
+    }
     /// Lane is decided by the router (Apple Intelligence). Only the selftest can force one.
     var laneMode = "auto"
     @Published var permissionMode = UserDefaults.standard.string(forKey: "permissionMode") ?? "auto" {
@@ -123,6 +129,8 @@ final class AppState: ObservableObject {
         }
         if let forced = forcedModel { decision.model = forced; tierSource = "@override" }
         else if let forced = modelOverride { decision.model = forced; tierSource = "env" }
+        else if let forced = ModelTier(rawValue: engine) { decision.model = forced; tierSource = "menu" }
+        let local = engine == "local" && forcedModel == nil
         // Always include the latest card of the chosen topic: cheap, and it makes short follow-ups work.
         // Not for the inbox, which mixes unrelated one-offs.
         if decision.topic != Topic.inbox, let last = history.last(where: { $0.topic == decision.topic }), !decision.cardIDs.contains(last.id) {
@@ -133,7 +141,7 @@ final class AppState: ObservableObject {
         store.logRouting(["id": id, "prompt": card.prompt, "hint": hint ?? "", "router": decision.router,
                           "topic": decision.topic, "cardIDs": decision.cardIDs,
                           "lane": routedLane.rawValue, "laneUsed": decision.lane.rawValue,
-                          "model": decision.model.rawValue, "modelSource": tierSource,
+                          "model": decision.model.rawValue, "modelSource": tierSource, "engine": local ? "local" : "claude",
                           "candidates": history.suffix(12).map(\.id)])
 
         let contextCards = history.filter { decision.cardIDs.contains($0.id) }
@@ -141,9 +149,9 @@ final class AppState: ObservableObject {
             $0.topic = decision.topic
             $0.follows = decision.cardIDs
             $0.router = decision.router
-            $0.lane = decision.lane.rawValue
-            $0.tier = decision.model.rawValue
-            $0.tierSource = tierSource
+            $0.lane = local ? "local" : decision.lane.rawValue
+            $0.tier = local ? "" : decision.model.rawValue
+            $0.tierSource = local ? "menu" : tierSource
             $0.status = .running
         }
         if selectedTopic != Topic.all { selectedTopic = decision.topic }
@@ -161,7 +169,7 @@ final class AppState: ObservableObject {
                 permissionMode: permissionMode,
                 workingDirectory: FileManager.default.homeDirectoryForCurrentUser,
                 rawLog: store.rawURL(id: id))
-            let executor = ClaudeCLIExecutor()
+            let executor: Executor = local ? AppleLocalExecutor() : ClaudeCLIExecutor()
             executors[id] = executor
             var finalAnswer = ""
             do {
@@ -173,7 +181,7 @@ final class AppState: ObservableObject {
                 update(id) { $0.status = .failed; $0.answer = error.localizedDescription }
             }
             let cancelled = cards.first { $0.id == id }?.status == .cancelled
-            if lane == .light, !cancelled, finalAnswer.contains(ContextBuilder.escalateMarker) {
+            if !local, lane == .light, !cancelled, finalAnswer.contains(ContextBuilder.escalateMarker) {
                 lane = .full
                 try? await Task.sleep(for: .milliseconds(100))
                 update(id) {
@@ -203,6 +211,9 @@ final class AppState: ObservableObject {
         let env = ProcessInfo.processInfo.environment
         state.modelOverride = env["SHRIKE_MODEL"].flatMap(ModelTier.init(rawValue:))
         state.laneMode = env["SHRIKE_LANE"] ?? "auto"
+        let savedEngine = state.engine
+        defer { state.engine = savedEngine }   // never change the app's settings
+        state.engine = env["SHRIKE_ENGINE"] ?? "auto"
         print("router:", state.routerStatus)
         print("claude:", state.claudeProblem ?? "ok (or not checked yet)")
         state.submit(prompt)
@@ -226,12 +237,17 @@ final class AppState: ObservableObject {
     }
 
     /// Route-only test: one prompt per stdin line, prints topic / lane / cards. No Claude calls.
-    static func runRouteTest() async {
-        let topics = [Topic.inbox]
+    /// With a data dir, uses that history (topics, cards, few-shot examples).
+    static func runRouteTest(root: URL?) async {
+        let history = root.map { Store(root: $0).loadCards() } ?? []
+        let topics = Array(Set([Topic.inbox] + history.map(\.topic))).sorted()
+        if root != nil { print("history: \(history.count) cards, topics: \(topics.joined(separator: ", "))") }
         while let line = readLine() {
             let p = line.trimmingCharacters(in: .whitespaces)
             guard !p.isEmpty else { continue }
-            let d = (try? await AppleRouter().route(prompt: p, hint: nil, topics: topics, candidates: []))
+            let ex = AppleRouter.examples(for: p, in: history)
+            if !ex.isEmpty { print("  examples:\n" + ex.split(separator: "\n").map { "    " + $0 }.joined(separator: "\n")) }
+            let d = (try? await AppleRouter().route(prompt: p, hint: nil, topics: topics, candidates: history))
             let fb = FallbackRouter.guessLane(p)
             print("\(d?.model.rawValue ?? "ERR")\t\(d?.lane.rawValue ?? "ERR")\tfallback=\(fb.rawValue)\t\(d?.topic ?? "")\t\(p)")
         }
