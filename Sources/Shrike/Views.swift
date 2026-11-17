@@ -172,7 +172,7 @@ struct CardView: View {
                 facts
             }
 
-            if !card.steps.isEmpty || !card.follows.isEmpty {
+            if !card.steps.isEmpty || !card.follows.isEmpty || lesson != nil {
                 DisclosureGroup(isExpanded: $ui.value) { details } label: {
                     Text("Details").font(.caption).foregroundStyle(.secondary)
                 }
@@ -226,7 +226,14 @@ struct CardView: View {
         if card.lane == "local" {
             parts.append("Apple Intelligence")
         } else {
-            if !modelName.isEmpty { parts.append(modelName) }
+            if !modelName.isEmpty {
+                // Show when the router learned a different model from this card's outcome
+                if let l = lesson, l.tier.rawValue != card.tier {
+                    parts.append(modelName + " → " + l.tier.rawValue.capitalized + " next time")
+                } else {
+                    parts.append(modelName)
+                }
+            }
             if !card.lane.isEmpty { parts.append(card.lane) }
         }
         if card.tokens > 0 { parts.append(card.tokens >= 1000 ? String(format: "%.1fk tok", Double(card.tokens) / 1000) : "\(card.tokens) tok") }
@@ -244,6 +251,11 @@ struct CardView: View {
         name = name.prefix(1).uppercased() + name.dropFirst()
         if ["@override", "menu"].contains(card.tierSource) { return "@" + name }
         return card.tierSource.hasSuffix("+up") ? name + " ↑" : name   // ↑ = escalated by the model itself
+    }
+
+    /// What the router learns from this card (see `Lesson`); computed, not stored.
+    private var lesson: Lesson? {
+        Lesson.from(card, history: state.cards.sorted { $0.createdAt < $1.createdAt })
     }
 
     /// Context cards that still exist (deleted ones are skipped).
@@ -276,6 +288,9 @@ struct CardView: View {
         VStack(alignment: .leading, spacing: 3) {
             if !card.follows.isEmpty { Text("Context cards: \(card.follows.joined(separator: ", "))") }
             Text("Router: \(card.router) · Lane: \(card.lane) · Model: \(card.model.isEmpty ? card.tier : card.model) (\(card.tierSource))")
+            if let l = lesson {
+                Text("Learned: \(l.tier.rawValue.capitalized) · \(l.lane.rawValue) (\(l.why), weight \(Int(l.weight)))")
+            }
             ForEach(Array(card.steps.enumerated()), id: \.offset) { _, s in Text("› " + s).lineLimit(2) }
         }
         .font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
