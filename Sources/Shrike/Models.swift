@@ -25,6 +25,8 @@ struct TaskCard: Codable, Identifiable, Equatable {
     var costUSD: Double = 0
     var router: String = ""            // which router decided the topic
     var lane: String = ""              // light / full (escalated: "light→full")
+    var tier: String = ""              // chosen model tier (haiku / sonnet / opus)
+    var tierSource: String = ""        // router / follow-up / @override / env
     var tokens: Int = 0                // total input + output tokens incl. cache
     var raw: String = ""               // path to raw transcript (jsonl)
 

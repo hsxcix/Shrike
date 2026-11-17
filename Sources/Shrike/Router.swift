@@ -8,10 +8,18 @@ enum Lane: String, Codable, CaseIterable {
     case light, full
 }
 
+/// Which Claude model a task gets. Ordered weakest to strongest.
+enum ModelTier: String, Codable, CaseIterable, Comparable {
+    case haiku, sonnet, opus
+    var rank: Int { Self.allCases.firstIndex(of: self)! }
+    static func < (a: Self, b: Self) -> Bool { a.rank < b.rank }
+}
+
 struct RouteDecision {
     var topic: String
     var cardIDs: [String]
     var lane: Lane
+    var model: ModelTier
     var router: String
 }
 
@@ -49,6 +57,9 @@ struct AppleRouter: Router {
             .init(name: "lane",
                   description: "'light' if it can be answered from knowledge and the given context alone; 'full' if it needs the user's files, apps, code, terminal, the web or current information",
                   schema: .init(type: String.self, guides: [.anyOf(["light", "full"])])),
+            .init(name: "model",
+                  description: "'haiku' for trivial tasks, 'sonnet' for normal tasks, 'opus' for hard or important tasks",
+                  schema: .init(type: String.self, guides: [.anyOf(["haiku", "sonnet", "opus"])])),
         ])
         let schema = try GenerationSchema(root: root, dependencies: [])
 
@@ -68,6 +79,18 @@ struct AppleRouter: Router {
           computer, runs commands, or needs the web, today's news, prices or other current data.
           Follow-ups on earlier full-lane work (code changes, files) are full as well.
         If unsure, choose full.
+
+        Also pick the model. The model is about how hard the thinking is, NOT about whether
+        tools are needed. Simple tool tasks are not hard.
+        - haiku: trivial tasks: quick facts, unit conversions, translating or fixing a sentence,
+          opening an app, checking the time, weather, a price or the news, listing a folder,
+          git status, installing a package.
+        - sonnet: normal tasks: explanations, emails and short texts, advice, summaries,
+          renaming or organizing files, small scripts, small code edits, web research.
+        - opus: hard or important tasks: complex reasoning or analysis, multi-step work,
+          writing or changing real code or apps, debugging, architecture and design decisions,
+          important writing (job applications, official letters), anything with high stakes.
+        If unsure between two, choose the stronger one.
         """
         let list = candidates.suffix(12).map { "- \($0.header)" }.joined(separator: "\n")
         let request = """
@@ -80,13 +103,15 @@ struct AppleRouter: Router {
         New prompt: \(prompt.prefix(1500))
         """
         let session = LanguageModelSession(instructions: instructions)
-        let response = try await session.respond(to: request, schema: schema)
+        let response = try await session.respond(to: request, schema: schema,
+                                                 options: GenerationOptions(sampling: .greedy))
         var topic = Slug.make((try? response.content.value(String.self, forProperty: "topic")) ?? Topic.inbox)
         if ["none", "null", "unknown", "nothing-selected", "general", "misc"].contains(topic) { topic = Topic.inbox }
         let ids = (try? response.content.value([String].self, forProperty: "cardIDs")) ?? []
         let lane = Lane(rawValue: (try? response.content.value(String.self, forProperty: "lane")) ?? "full") ?? .full
+        let model = ModelTier(rawValue: (try? response.content.value(String.self, forProperty: "model")) ?? "sonnet") ?? .sonnet
         let known = Set(candidates.map(\.id))
-        return RouteDecision(topic: topic, cardIDs: ids.filter(known.contains), lane: lane, router: name)
+        return RouteDecision(topic: topic, cardIDs: ids.filter(known.contains), lane: lane, model: model, router: name)
     }
 }
 
@@ -97,7 +122,7 @@ struct FallbackRouter: Router {
         let topic = hint ?? Topic.inbox
         let last = candidates.last { $0.topic == topic }
         return RouteDecision(topic: topic, cardIDs: last.map { [$0.id] } ?? [],
-                             lane: Self.guessLane(prompt), router: name)
+                             lane: Self.guessLane(prompt), model: .sonnet, router: name)
     }
 
     static func guessLane(_ prompt: String) -> Lane {

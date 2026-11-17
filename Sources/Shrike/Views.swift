@@ -213,7 +213,7 @@ struct CardView: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 3) {
             if !card.follows.isEmpty { Text("Context cards: \(card.follows.joined(separator: ", "))") }
-            Text("Router: \(card.router)\(card.model.isEmpty ? "" : " · Model: \(card.model)")")
+            Text("Router: \(card.router) · Lane: \(card.lane) · Model: \(card.model.isEmpty ? card.tier : card.model) (\(card.tierSource))")
             ForEach(Array(card.steps.enumerated()), id: \.offset) { _, s in Text("› " + s).lineLimit(2) }
         }
         .font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
@@ -251,7 +251,7 @@ struct InputBar: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            TextField("Just type…", text: $input.value, axis: .vertical)
+            TextField("Just type…   (start with @opus, @sonnet or @haiku to pick the model)", text: $input.value, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.title3)
                 .lineLimit(1...10)
@@ -290,12 +290,10 @@ struct Banner: View {
 struct Toolbar: ToolbarContent {
     @EnvironmentObject var state: AppState
 
-    static let models = [("default", "Default model"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku")]
     static let modes = [("auto", "Auto"), ("acceptEdits", "Accept edits"), ("plan", "Plan only"), ("bypassPermissions", "Bypass (risky)")]
 
     var body: some ToolbarContent {
         ToolbarItemGroup {
-            choice(Self.models, current: state.model, icon: "cpu", help: "Claude model for new tasks") { state.model = $0 }
             choice(Self.modes, current: state.permissionMode, icon: "lock.shield", help: "Claude Code permission mode for new tasks") { state.permissionMode = $0 }
             Button { NSWorkspace.shared.open(state.store.root) } label: { Image(systemName: "folder") }
                 .help("Open ~/Shrike")

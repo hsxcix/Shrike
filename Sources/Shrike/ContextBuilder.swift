@@ -70,7 +70,11 @@ struct ContextBuilder {
         parts.append("## Topic: \(topic)" + (topicMem.isEmpty ? "" : "\n\(topicMem)"))
 
         if !cards.isEmpty {
-            let rendered = cards.map(render).joined(separator: "\n\n")
+            // The newest card also carries its full answer: follow-ups usually edit exactly that
+            // ("make it shorter"), and a summary is not enough to edit a text.
+            let newest = cards.max { $0.createdAt < $1.createdAt }?.id
+            let rendered = cards.sorted { $0.createdAt < $1.createdAt }
+                .map { render($0, withAnswer: $0.id == newest) }.joined(separator: "\n\n")
             parts.append("## Relevant earlier tasks\n\(rendered)")
         }
 
@@ -93,13 +97,18 @@ struct ContextBuilder {
         return Locale(identifier: "en").localizedString(forLanguageCode: lang.rawValue)
     }
 
-    private func render(_ c: TaskCard) -> String {
+    private func render(_ c: TaskCard, withAnswer: Bool) -> String {
         var lines = ["### \(c.id) — \(c.title.isEmpty ? String(c.prompt.prefix(80)) : c.title)",
                      "- prompt: \(c.prompt.prefix(400))",
                      "- result: \(c.result.isEmpty ? String(c.answer.prefix(400)) : c.result)"]
         if !c.changed.isEmpty { lines.append("- changed: \(c.changed.joined(separator: ", "))") }
         if !c.decisions.isEmpty { lines.append("- decisions: \(c.decisions.joined(separator: "; "))") }
         if !c.open.isEmpty { lines.append("- open: \(c.open.joined(separator: "; "))") }
+        if withAnswer, !c.answer.isEmpty {
+            let limit = 4000   // ~1k tokens
+            let answer = c.answer.count > limit ? String(c.answer.prefix(limit)) + "\n[… truncated, see transcript]" : c.answer
+            lines.append("- previous answer (verbatim):\n\n\(answer)\n")
+        }
         if !c.raw.isEmpty { lines.append("- full transcript: \(c.raw)") }
         return lines.joined(separator: "\n")
     }
