@@ -135,10 +135,12 @@ final class AppState: ObservableObject {
             guard let c = byID[id] else { return false }
             return c.topic == decision.topic || (c.topic != Topic.inbox && decision.topic != Topic.inbox)
         }
-        // Model: never downgrade within a thread (same topic); explicit choices win.
+        // Model: never below what the thread (same topic) needed; explicit choices win.
+        // Uses the learned tier, so one overkill Opus card doesn't pull the whole thread to Opus.
         var tierSource = "router"
+        let ordered = history.sorted { $0.createdAt < $1.createdAt }
         let threadTiers = decision.cardIDs.compactMap { byID[$0] }.filter { $0.topic == decision.topic }
-            .compactMap { ModelTier(rawValue: $0.tier) }
+            .compactMap { Lesson.from($0, history: ordered)?.tier }
         if let strongest = threadTiers.max(), strongest > decision.model {
             decision.model = strongest
             tierSource = "follow-up"
@@ -176,12 +178,17 @@ final class AppState: ObservableObject {
         let builder = ContextBuilder(store: store)
         let context = builder.build(prompt: card.prompt, topic: decision.topic, cards: contextCards)
         var lane = decision.lane
+        var tier = decision.model
+        // Only the router's own picks may escalate; an explicit user choice stays as is.
+        let mayEscalateModel = tierSource == "router" || tierSource == "follow-up"
         while true {
+            let canGoUp = !local && mayEscalateModel && tier < .opus
             let request = ExecutorRequest(
                 prompt: context,
                 lane: lane,
-                systemPrompt: lane == .light ? ContextBuilder.lightSystemPrompt : ContextBuilder.fullSystemAppend,
-                model: decision.model.rawValue,
+                systemPrompt: (lane == .light ? ContextBuilder.lightSystemPrompt : ContextBuilder.fullSystemAppend)
+                    + (canGoUp ? ContextBuilder.strongerNote : ""),
+                model: tier.rawValue,
                 permissionMode: permissionMode,
                 workingDirectory: FileManager.default.homeDirectoryForCurrentUser,
                 rawLog: store.rawURL(id: id))
@@ -197,6 +204,20 @@ final class AppState: ObservableObject {
                 update(id) { $0.status = .failed; $0.answer = error.localizedDescription }
             }
             let cancelled = cards.first { $0.id == id }?.status == .cancelled
+            if canGoUp, !cancelled, finalAnswer.contains(ContextBuilder.strongerMarker) {
+                tier = ModelTier.allCases[tier.rank + 1]
+                try? await Task.sleep(for: .milliseconds(100))
+                let newTier = tier
+                update(id) {
+                    $0.tier = newTier.rawValue
+                    if !$0.tierSource.hasSuffix("+up") { $0.tierSource += "+up" }
+                    $0.status = .running
+                    $0.answer = ""
+                    $0.steps.append("Needs a stronger model: escalated to \(newTier.rawValue.capitalized)")
+                }
+                store.logRouting(["id": id, "escalatedModel": newTier.rawValue])
+                continue
+            }
             if !local, lane == .light, !cancelled, finalAnswer.contains(ContextBuilder.escalateMarker) {
                 lane = .full
                 try? await Task.sleep(for: .milliseconds(100))
@@ -277,7 +298,7 @@ final class AppState: ObservableObject {
         case .step(let line):
             update(id) { $0.steps.append(line) }
         case .finished(let answer, let isError, let cost, let tokens):
-            if answer.contains(ContextBuilder.escalateMarker) {
+            if answer.contains(ContextBuilder.escalateMarker) || answer.contains(ContextBuilder.strongerMarker) {
                 update(id) { $0.costUSD += cost; $0.tokens += tokens }
                 return
             }

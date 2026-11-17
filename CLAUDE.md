@@ -15,7 +15,11 @@ Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUs
 - `AppState.swift`: submit → route → follow-up safety net → topic filter → model rules →
   context → executor loop with light→full escalation → save card/log
 - `Router.swift`: `AppleRouter` (FoundationModels, dynamic schema, greedy), few-shot
-  examples + twin rule + unrelated-topic guard, `FallbackRouter`, `Lane`, `ModelTier`
+  examples + twin rule + unrelated-topic guard + current-info → full lane, `FallbackRouter`
+- `Learning.swift`: `Lesson` = what the router learns per card, automatic and weighted
+  (user @pick 3, outcome 2: escalation / rephrased right after / simpler than picked; router
+  pick 1). Examples, twin rule and follow-up model floor use the learned tier, not the raw
+  pick (stops the Opus self-reinforcement). Inspect: `Shrike --learned [dir]`
 - `ContextBuilder.swift`: per-prompt context, light/full system prompts, card parsing,
   language detection (NaturalLanguage)
 - `Executor.swift`: `ClaudeCLIExecutor` (light/full flags, stream-json parsing)
@@ -42,8 +46,10 @@ Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUs
 - Commit with the attribution line, push to the private repo after each finished step.
 
 ## Known issues / next ideas
-- Router over-assigns Opus to some simple tool tasks; phrasing-sensitive. The routing log
-  (`~/Shrike/routing/*.jsonl`) + corrections are future training data (LoRA adapter).
+- Model choice: router picks the cheaper model when unsure; Haiku/Sonnet (router picks only)
+  can answer `[[SHRIKE_STRONGER]]` before working to escalate one tier (card shows "Sonnet ↑").
+  User wants learning fully automatic: no rating buttons or choices for the user.
+  Routing log (`~/Shrike/routing/*.jsonl`) is future training data (LoRA adapter).
 - On-device engine: weak German rewrites, short English follow-ups can switch the language.
 - Full lane always ~37k tokens of Claude Code overhead; light lane ~5k (mostly
   ~/.claude/CLAUDE.md). Possible: include CLAUDE.md only when relevant.

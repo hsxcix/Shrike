@@ -90,7 +90,9 @@ struct AppleRouter: Router {
         - opus: hard or important tasks: complex reasoning or analysis, multi-step work,
           writing or changing real code or apps, debugging, architecture and design decisions,
           important writing (job applications, official letters), anything with high stakes.
-        If unsure between two, choose the stronger one.
+        If unsure between two models, choose the cheaper model: Shrike escalates to a stronger
+        model automatically when the task turns out to need it. (This is only about the model;
+        the lane rules above stay as they are.)
         """
         let list = candidates.suffix(12).map { "- \($0.header)" }.joined(separator: "\n")
         let examples = Self.examples(for: prompt, in: candidates)
@@ -129,38 +131,41 @@ struct AppleRouter: Router {
         }
         // The small model doesn't always follow examples: a very similar earlier prompt decides
         // lane and model directly (nearest neighbour on the user's own corrected history).
-        if let (twin, score) = Self.nearest(prompt, in: candidates, k: 1).first, score >= 0.35,
-           let tier = ModelTier(rawValue: twin.tier) {
-            decision.lane = twin.lane.hasSuffix("full") ? .full : .light
-            decision.model = tier
+        // Uses what was learned from that card (outcome-corrected), not the raw earlier pick.
+        if let (_, lesson, sim) = Self.nearest(prompt, in: candidates, k: 1).first, sim >= 0.35 {
+            decision.lane = lesson.lane
+            decision.model = lesson.tier
             decision.router += "+twin"
         }
+        // Current information can't come from the model's knowledge: always full lane
+        // (the small router sometimes misses this; a light run would only escalate anyway).
+        if FallbackRouter.needsCurrentInfo(prompt) { decision.lane = .full }
         return decision
     }
 }
 
 extension AppleRouter {
     /// Few-shot examples from the user's own history: the most similar earlier prompts with the
-    /// decision that turned out right (topic after manual moves, lane after escalation,
-    /// model incl. @overrides). Free and on-device; improves as Shrike gets used.
+    /// decision learned from them (user picks as is, router picks corrected by their outcome,
+    /// see `Lesson`). Free and on-device; improves as Shrike gets used.
     static func examples(for prompt: String, in history: [TaskCard], k: Int = 4) -> String {
-        nearest(prompt, in: history, k: k).map { card, _ in
-            let lane = card.lane.hasSuffix("full") ? "full" : "light"
-            return "- \"\(card.prompt.prefix(120))\" → topic=\(card.topic), lane=\(lane), model=\(card.tier)"
+        nearest(prompt, in: history, k: k).map { card, lesson, _ in
+            "- \"\(card.prompt.prefix(120))\" → topic=\(card.topic), lane=\(lesson.lane.rawValue), model=\(lesson.tier.rawValue)"
         }.joined(separator: "\n")
     }
 
-    static func nearest(_ prompt: String, in history: [TaskCard], k: Int = 4) -> [(TaskCard, Double)] {
+    /// Most relevant earlier cards: similarity × trust weight of what was learned from them.
+    static func nearest(_ prompt: String, in history: [TaskCard], k: Int = 4) -> [(TaskCard, Lesson, Double)] {
         let query = words(prompt)
         guard !query.isEmpty else { return [] }
-        return history.filter { $0.status == .done && !$0.tier.isEmpty && $0.tierSource != "env" && $0.tierSource != "menu" }
-            .map { card -> (TaskCard, Double) in
+        let ordered = history.sorted { $0.createdAt < $1.createdAt }
+        return ordered.compactMap { card -> (TaskCard, Lesson, Double)? in
+                guard let lesson = Lesson.from(card, history: ordered) else { return nil }
                 let w = words(card.prompt)
-                let overlap = Double(query.intersection(w).count)
-                return (card, overlap / Double(max(1, query.union(w).count)))
+                let sim = Double(query.intersection(w).count) / Double(max(1, query.union(w).count))
+                return sim >= 0.15 ? (card, lesson, sim) : nil
             }
-            .filter { $0.1 >= 0.15 }
-            .sorted { $0.1 > $1.1 }
+            .sorted { $0.2 * $0.1.weight > $1.2 * $1.1.weight }
             .prefix(k).map { $0 }
     }
 
@@ -180,6 +185,12 @@ struct FallbackRouter: Router {
         let last = candidates.last { $0.topic == topic }
         return RouteDecision(topic: topic, cardIDs: last.map { [$0.id] } ?? [],
                              lane: Self.guessLane(prompt), model: .sonnet, router: name)
+    }
+
+    static func needsCurrentInfo(_ prompt: String) -> Bool {
+        let p = " " + prompt.lowercased() + " "
+        return [" today", " heute", " news", "nachrichten", "weather", "wetter", " latest", " aktuell",
+                " current", "right now", " gerade", " price", " preis", "stock", " kurs "].contains { p.contains($0) }
     }
 
     static func guessLane(_ prompt: String) -> Lane {

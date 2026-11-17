@@ -7,6 +7,19 @@ struct ContextBuilder {
     let store: Store
 
     static let escalateMarker = "[[SHRIKE_ESCALATE]]"
+    static let strongerMarker = "[[SHRIKE_STRONGER]]"
+
+    /// Added for Haiku/Sonnet when Apple Intelligence picked the model (not the user):
+    /// lets the model hand a task it can't do well to the next stronger one, before working on it.
+    static let strongerNote = """
+
+
+    Model choice: Shrike picked a cheaper model for this task. If, before starting, you judge
+    that this task clearly needs a stronger model to be done well (hard reasoning, tricky
+    debugging, architecture, high-stakes writing), reply with exactly \(strongerMarker) and
+    nothing else, without using any tools. Shrike then reruns it on a stronger model.
+    Otherwise just do the task; do not escalate for ordinary tasks.
+    """
 
     /// Full lane: appended to Claude Code's own system prompt.
     static let fullSystemAppend = """

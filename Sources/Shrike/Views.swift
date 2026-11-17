@@ -14,6 +14,10 @@ struct ShrikeApp: App {
             Task { @MainActor in await AppState.runRouteTest(root: root); exit(0) }
             return
         }
+        if let i = args.firstIndex(of: "--learned") {
+            let root = i + 1 < args.count ? URL(fileURLWithPath: args[i + 1]) : nil
+            Lesson.printAll(root: root); exit(0)
+        }
         if let i = args.firstIndex(of: "--selftest"), i + 1 < args.count {
             NSApplication.shared.setActivationPolicy(.prohibited)
             let root = i + 2 < args.count ? URL(fileURLWithPath: args[i + 2]) : nil
@@ -238,7 +242,8 @@ struct CardView: View {
         }
         guard !name.isEmpty else { return "" }
         name = name.prefix(1).uppercased() + name.dropFirst()
-        return ["@override", "menu"].contains(card.tierSource) ? "@" + name : name
+        if ["@override", "menu"].contains(card.tierSource) { return "@" + name }
+        return card.tierSource.hasSuffix("+up") ? name + " ↑" : name   // ↑ = escalated by the model itself
     }
 
     /// Context cards that still exist (deleted ones are skipped).

@@ -54,7 +54,9 @@ Drop, paste (⌘V) or drag into the input; no "attach to message" dialog.
 - [ ] Retrieval with on-device embeddings (NaturalLanguage `NLContextualEmbedding`) over
   card + file-card summaries; FM only reranks the top few (faster, fewer misses)
 - [ ] Topic memory: rolling summary per topic, editable, used instead of many old cards
-- [ ] Fix model over-assignment (Opus for simple tool tasks) with the eval set
+- [x] Fix Opus over-assignment: weighted automatic learning (`Lesson`), cheaper model when
+  unsure + model self-escalation (2026-11-17)
+- [ ] Tune the `Lesson` thresholds on real history (simpler-than-picked, rephrase window)
 - [ ] Later: LoRA adapter for the on-device model, trained on the logged corrections
 
 ## Phase 4: beyond the window
