@@ -48,6 +48,6 @@ Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUs
 - Full lane always ~37k tokens of Claude Code overhead; light lane ~5k (mostly
   ~/.claude/CLAUDE.md). Possible: include CLAUDE.md only when relevant.
 - Full lane may write anywhere (incl. ~/.claude/CLAUDE.md, which tells Claude to self-update).
-  User decided 2026-11-17: no deny rules/sandbox, editing other files is wanted. Don't re-propose
-  unless asked; light lane stays tool-free.
+  User decided 2026-11-17: no deny rules/sandbox for now, editing other files can be wanted.
+  Light lane stays tool-free.
 - Not built yet: see ROADMAP.md (also policy.yaml).
