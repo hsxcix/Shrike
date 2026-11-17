@@ -7,6 +7,11 @@ struct ShrikeApp: App {
 
     init() {
         let args = CommandLine.arguments
+        if args.contains("--routetest") {
+            NSApplication.shared.setActivationPolicy(.prohibited)
+            Task { @MainActor in await AppState.runRouteTest(); exit(0) }
+            return
+        }
         if let i = args.firstIndex(of: "--selftest"), i + 1 < args.count {
             NSApplication.shared.setActivationPolicy(.prohibited)
             let root = i + 2 < args.count ? URL(fileURLWithPath: args[i + 2]) : nil
@@ -170,10 +175,18 @@ struct CardView: View {
                 ProgressView().controlSize(.small)
                 Button("Stop") { state.cancel(card.id) }.buttonStyle(.link)
             }
-        case .done: Label(card.costUSD > 0 ? String(format: "done · ≈$%.2f API-equiv.", card.costUSD) : "done", systemImage: "checkmark.circle")
+        case .done: Label(doneText, systemImage: "checkmark.circle")
         case .failed: Label("failed", systemImage: "exclamationmark.triangle").foregroundStyle(.red)
         case .cancelled: Label("stopped", systemImage: "stop.circle")
         }
+    }
+
+    private var doneText: String {
+        var parts = ["done"]
+        if !card.lane.isEmpty { parts.append(card.lane) }
+        if card.tokens > 0 { parts.append(card.tokens >= 1000 ? String(format: "%.1fk tok", Double(card.tokens) / 1000) : "\(card.tokens) tok") }
+        if card.costUSD > 0 { parts.append(String(format: "≈$%.3f API-equiv.", card.costUSD)) }
+        return parts.joined(separator: " · ")
     }
 
     private var running: some View {
@@ -278,11 +291,13 @@ struct Toolbar: ToolbarContent {
     @EnvironmentObject var state: AppState
 
     static let models = [("default", "Default model"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku")]
+    static let lanes = [("auto", "Lane: auto"), ("light", "Lane: light"), ("full", "Lane: full")]
     static let modes = [("auto", "Auto"), ("acceptEdits", "Accept edits"), ("plan", "Plan only"), ("bypassPermissions", "Bypass (risky)")]
 
     var body: some ToolbarContent {
         ToolbarItemGroup {
             choice(Self.models, current: state.model, icon: "cpu", help: "Claude model for new tasks") { state.model = $0 }
+            choice(Self.lanes, current: state.laneMode, icon: "road.lanes", help: "Light = no tools, small context. Full = Claude Code with tools. Auto = router decides.") { state.laneMode = $0 }
             choice(Self.modes, current: state.permissionMode, icon: "lock.shield", help: "Claude Code permission mode for new tasks") { state.permissionMode = $0 }
             Button { NSWorkspace.shared.open(state.store.root) } label: { Image(systemName: "folder") }
                 .help("Open ~/Shrike")

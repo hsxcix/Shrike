@@ -24,6 +24,8 @@ struct TaskCard: Codable, Identifiable, Equatable {
     var sessionID: String = ""
     var costUSD: Double = 0
     var router: String = ""            // which router decided the topic
+    var lane: String = ""              // light / full (escalated: "light→full")
+    var tokens: Int = 0                // total input + output tokens incl. cache
     var raw: String = ""               // path to raw transcript (jsonl)
 
     var isRunning: Bool { status == .routing || status == .running }

@@ -1,24 +1,63 @@
 import Foundation
+import NaturalLanguage
 
 /// Builds a small, fresh context per prompt instead of resending a chat history.
 /// Stable parts first so prompt caching can apply.
 struct ContextBuilder {
     let store: Store
 
-    static let systemAppend = """
+    static let escalateMarker = "[[SHRIKE_ESCALATE]]"
+
+    /// Full lane: appended to Claude Code's own system prompt.
+    static let fullSystemAppend = """
     You are running inside Shrike, a chat-free assistant app. There is no chat history:
     each task gets a fresh context with summaries ("task cards") of relevant earlier tasks.
     If a card is not enough, read its full transcript (the jsonl path given) or re-read the
     current files instead of guessing. Work autonomously; there is no one to answer questions
     mid-task, so make sensible assumptions and state them.
 
+    """ + cardInstruction
+
+    /// Light lane: replaces Claude Code's system prompt entirely. No tools.
+    static var lightSystemPrompt: String {
+        var s = """
+        You are Shrike, a personal assistant. Answer directly and concisely, using your own knowledge and the context provided (task cards of earlier
+        tasks). There is no chat history beyond that context, and no one answers questions
+        mid-task, so make sensible assumptions and state them briefly.
+
+        You have no tools in this mode: you cannot read or change files, run commands, open apps
+        or browse the web. If a proper answer needs any of that, or needs current information
+        (today's news, prices, weather, anything after your training data), reply with exactly
+        \(escalateMarker) and nothing else. Shrike then reruns the task with full tools.
+        Do not escalate for things you can answer well from knowledge.
+
+        Language: always reply (and write the card) in the language of the prompt under
+        "# Task", even if the notes, context or earlier cards are in another language.
+
+        """ + cardInstruction
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        if let about = try? String(contentsOf: home.appendingPathComponent(".claude/CLAUDE.md"), encoding: .utf8) {
+            s += """
+
+
+            # About the user (their notes for assistants)
+            You cannot edit files here, so ignore any instructions in these notes about updating
+            memory files, and never claim to have saved anything.
+
+            \(about)
+            """
+        }
+        return s
+    }
+
+    static let cardInstruction = """
     At the very end of your final reply, add a fenced code block with the language tag
     shrike-card containing one JSON object that summarizes this task for future follow-ups:
     {"title": "<max 8 words>", "result": "<one sentence: what is now true>",
      "changed": ["<absolute paths of files created or changed>"],
      "decisions": ["<choices made that later tasks should respect>"],
      "open": ["<unfinished points, known issues, next steps>"]}
-    Use empty arrays when nothing applies. Write the card in the language of the prompt.
+    Use empty arrays when nothing applies. Write the card in the language of the prompt under "# Task".
     """
 
     func build(prompt: String, topic: String, cards: [TaskCard]) -> String {
@@ -39,7 +78,19 @@ struct ContextBuilder {
         if !log.isEmpty { parts.append("## Recent activity (all topics)\n" + log.joined(separator: "\n")) }
 
         parts.append("# Task\n\(prompt)")
+        if let lang = Self.languageName(of: prompt) {
+            parts.append("(Reply and write the card in \(lang), the language of this task.)")
+        }
         return parts.joined(separator: "\n\n")
+    }
+
+    /// On-device language detection, so notes in another language don't pull the reply language.
+    static func languageName(of text: String) -> String? {
+        let r = NLLanguageRecognizer()
+        r.processString(text)
+        guard let lang = r.dominantLanguage, lang != .undetermined,
+              let conf = r.languageHypotheses(withMaximum: 1)[lang], conf > 0.6 else { return nil }
+        return Locale(identifier: "en").localizedString(forLanguageCode: lang.rawValue)
     }
 
     private func render(_ c: TaskCard) -> String {

@@ -200,6 +200,23 @@ manual topic moves, `--selftest`. Router test: creates topics ("aiusagebar",
 Not yet: inline clarifications, notifications, `policy.yaml`, recall MCP server
 (the agent reads raw transcripts directly via their path instead), topic memory editing.
 
+## Lanes (v0.2, 2026-11-17)
+Measured with "how many km is a mile?" / a two-sentence explanation:
+
+| | Overhead per task | Notes |
+|---|---|---|
+| full (`claude -p` as is) | ~37k tokens | Claude Code system prompt, tool definitions, skills, MCP, CLAUDE.md |
+| light (`--system-prompt`, `--tools ""`, `--strict-mcp-config`, `--disable-slash-commands`, `--setting-sources ""`) | ~1k tokens, ~5k with `~/.claude/CLAUDE.md` | per call only, user settings untouched; `--bare` breaks the subscription login |
+
+- Router picks the lane (23/24 correct on a mixed EN/DE test set; miss: "what time is it
+  in Tokyo", caught by escalation). Keyword fallback without Apple Intelligence.
+- Escalation: light lane replies `[[SHRIKE_ESCALATE]]` when it needs tools or current
+  data; Shrike reruns in full and the card shows `light→full`.
+- Follow-up safety net: short prompts with back-references ("the second one", "nochmal")
+  within 30 min of the latest card continue that card; the small router missed these.
+- Reply language detected on-device and stated in the task.
+- Tested on Haiku, Sonnet, Opus and default: light answers, follow-ups, escalation, full lane.
+
 ## Future: many models
 Support models beyond Claude (other providers, local MLX models) behind the
 `Executor` protocol, and pick the model per task. Idea: benchmark models on Shrike's

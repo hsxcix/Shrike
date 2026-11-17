@@ -4,12 +4,13 @@ import Foundation
 enum ExecutorEvent {
     case started(sessionID: String, model: String)
     case step(String)
-    case finished(answer: String, isError: Bool, costUSD: Double)
+    case finished(answer: String, isError: Bool, costUSD: Double, tokens: Int)
 }
 
 struct ExecutorRequest {
     var prompt: String            // full built context + task
-    var systemAppend: String      // Shrike instructions (card format)
+    var lane: Lane
+    var systemPrompt: String      // light: replaces Claude Code's prompt; full: appended to it
     var model: String?            // nil = Claude Code default
     var permissionMode: String
     var workingDirectory: URL
@@ -83,9 +84,19 @@ final class ClaudeCLIExecutor: Executor {
         guard let bin = Self.locate() else { throw ShrikeError.message("Claude Code CLI not found") }
         let p = Process()
         p.executableURL = bin
-        var args = ["-p", "--output-format", "stream-json", "--verbose",
-                    "--permission-mode", request.permissionMode,
-                    "--append-system-prompt", request.systemAppend]
+        var args = ["-p", "--output-format", "stream-json", "--verbose"]
+        switch request.lane {
+        case .full:
+            args += ["--permission-mode", request.permissionMode,
+                     "--append-system-prompt", request.systemPrompt]
+        case .light:
+            // Per-call only: the user's own Claude Code settings stay untouched.
+            args += ["--system-prompt", request.systemPrompt,
+                     "--tools", "",
+                     "--strict-mcp-config",
+                     "--disable-slash-commands",
+                     "--setting-sources", ""]
+        }
         if let model = request.model { args += ["--model", model] }
         p.arguments = args
         p.currentDirectoryURL = request.workingDirectory
@@ -100,8 +111,11 @@ final class ClaudeCLIExecutor: Executor {
         stdin.fileHandleForWriting.write(Data(request.prompt.utf8))
         try? stdin.fileHandleForWriting.close()
 
-        FileManager.default.createFile(atPath: request.rawLog.path, contents: nil)
+        if !FileManager.default.fileExists(atPath: request.rawLog.path) {
+            FileManager.default.createFile(atPath: request.rawLog.path, contents: nil)
+        }
         let raw = try? FileHandle(forWritingTo: request.rawLog)
+        raw?.seekToEndOfFile()
         defer { try? raw?.close() }
 
         var gotResult = false
@@ -119,9 +133,13 @@ final class ClaudeCLIExecutor: Executor {
                 }
             case "result":
                 gotResult = true
+                let u = obj["usage"] as? [String: Any] ?? [:]
+                let tokens = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"]
+                    .reduce(0) { $0 + (u[$1] as? Int ?? 0) }
                 onEvent(.finished(answer: obj["result"] as? String ?? "",
                                   isError: obj["is_error"] as? Bool ?? false,
-                                  costUSD: obj["total_cost_usd"] as? Double ?? 0))
+                                  costUSD: obj["total_cost_usd"] as? Double ?? 0,
+                                  tokens: tokens))
             default: break
             }
         }
@@ -130,7 +148,7 @@ final class ClaudeCLIExecutor: Executor {
         if !gotResult {
             let err = String(data: stderr.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
             onEvent(.finished(answer: err.isEmpty ? "Claude Code exited without a result (code \(p.terminationStatus))." : err,
-                              isError: true, costUSD: 0))
+                              isError: true, costUSD: 0, tokens: 0))
         }
     }
 

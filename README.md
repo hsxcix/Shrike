@@ -12,7 +12,15 @@ Design and roadmap: [ARCHITECTURE.md](ARCHITECTURE.md).
 - **Router:** Apple Foundation Models (on-device, free) picks or creates the topic and
   the earlier cards a prompt depends on; fallback without Apple Intelligence
 - **Executor:** your own Claude Code CLI in headless mode (`claude -p`), on your own
-  Claude subscription (personal use only)
+  Claude subscription (personal use only), in two lanes:
+  - **light:** no tools, Shrike's own short system prompt plus `~/.claude/CLAUDE.md`,
+    about 5k tokens per task. If the task needs tools or current data, the model replies
+    with an escalation marker and Shrike reruns it in the full lane.
+  - **full:** normal Claude Code with tools, skills and MCP, about 37k tokens of overhead.
+  The router picks the lane; the toolbar can force one. All flags are per call, so your
+  own Claude Code settings stay untouched. Works with Haiku, Sonnet, Opus and the default.
+- Reply language detected on-device (NaturalLanguage), so German notes don't pull
+  English prompts into German
 - Task cards, daily log, raw transcripts and routing decisions as plain files in `~/Shrike`
 - Right-click a card: move to another topic (logged as router training signal),
   show transcript, copy answer, delete
@@ -45,6 +53,14 @@ macros need full Xcode, the code avoids `@State`, `@Observable` and `@Generable`
 
 Runs routing → context → executor → card and prints the card JSON.
 Point `SHRIKE_CLAUDE` at a fake script to test without using your Claude limits.
+`SHRIKE_MODEL` (haiku / sonnet / opus / default) and `SHRIKE_LANE` (auto / light / full)
+override the settings for one selftest run without changing the app's settings.
+
+```bash
+.build/release/Shrike --routetest < prompts.txt
+```
+
+Routes one prompt per line (topic + lane) with Apple Intelligence, no Claude calls.
 
 ## Data (`~/Shrike`)
 

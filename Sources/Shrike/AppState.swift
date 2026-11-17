@@ -7,9 +7,13 @@ final class AppState: ObservableObject {
     @Published var selectedTopic: String? = Topic.all
     @Published var claudeProblem: String?
     @Published var routerStatus = ""
+    private(set) var savedIDs: Set<String> = []
 
     @Published var model = UserDefaults.standard.string(forKey: "model") ?? "default" {
         didSet { UserDefaults.standard.set(model, forKey: "model") }
+    }
+    @Published var laneMode = UserDefaults.standard.string(forKey: "laneMode") ?? "auto" {
+        didSet { UserDefaults.standard.set(laneMode, forKey: "laneMode") }
     }
     @Published var permissionMode = UserDefaults.standard.string(forKey: "permissionMode") ?? "auto" {
         didSet { UserDefaults.standard.set(permissionMode, forKey: "permissionMode") }
@@ -83,13 +87,25 @@ final class AppState: ObservableObject {
             decision = try! await FallbackRouter().route(prompt: card.prompt, hint: hint, topics: topicSlugs, candidates: history)
             decision.router = "fallback (\(error.localizedDescription))"
         }
+        // Safety net for short follow-ups the small router misses ("make the second one funnier"):
+        // a short prompt that refers back, within 30 minutes of the latest card, continues that card.
+        if let latest = history.last, Self.looksLikeFollowUp(card.prompt),
+           Date().timeIntervalSince(latest.createdAt) < 30 * 60, !decision.cardIDs.contains(latest.id) {
+            decision.topic = latest.topic
+            decision.cardIDs.append(latest.id)
+            if latest.lane.hasSuffix("full") { decision.lane = .full }
+            decision.router += "+followup"
+        }
         // Always include the latest card of the chosen topic: cheap, and it makes short follow-ups work.
         // Not for the inbox, which mixes unrelated one-offs.
         if decision.topic != Topic.inbox, let last = history.last(where: { $0.topic == decision.topic }), !decision.cardIDs.contains(last.id) {
             decision.cardIDs.append(last.id)
         }
+        let routedLane = decision.lane
+        if let forced = Lane(rawValue: laneMode) { decision.lane = forced }
         store.logRouting(["id": id, "prompt": card.prompt, "hint": hint ?? "", "router": decision.router,
                           "topic": decision.topic, "cardIDs": decision.cardIDs,
+                          "lane": routedLane.rawValue, "laneUsed": decision.lane.rawValue,
                           "candidates": history.suffix(12).map(\.id)])
 
         let contextCards = history.filter { decision.cardIDs.contains($0.id) }
@@ -97,27 +113,49 @@ final class AppState: ObservableObject {
             $0.topic = decision.topic
             $0.follows = decision.cardIDs
             $0.router = decision.router
+            $0.lane = decision.lane.rawValue
             $0.status = .running
         }
         if selectedTopic != Topic.all { selectedTopic = decision.topic }
 
-        // 2. Build context and run
+        // 2. Build context and run (light lane escalates to full if it needs tools)
         let builder = ContextBuilder(store: store)
-        let request = ExecutorRequest(
-            prompt: builder.build(prompt: card.prompt, topic: decision.topic, cards: contextCards),
-            systemAppend: ContextBuilder.systemAppend,
-            model: model == "default" ? nil : model,
-            permissionMode: permissionMode,
-            workingDirectory: FileManager.default.homeDirectoryForCurrentUser,
-            rawLog: store.rawURL(id: id))
-        let executor = ClaudeCLIExecutor()
-        executors[id] = executor
-        do {
-            try await executor.run(request) { [weak self] event in
-                Task { @MainActor in self?.handle(event, for: id) }
+        let context = builder.build(prompt: card.prompt, topic: decision.topic, cards: contextCards)
+        var lane = decision.lane
+        while true {
+            let request = ExecutorRequest(
+                prompt: context,
+                lane: lane,
+                systemPrompt: lane == .light ? ContextBuilder.lightSystemPrompt : ContextBuilder.fullSystemAppend,
+                model: model == "default" ? nil : model,
+                permissionMode: permissionMode,
+                workingDirectory: FileManager.default.homeDirectoryForCurrentUser,
+                rawLog: store.rawURL(id: id))
+            let executor = ClaudeCLIExecutor()
+            executors[id] = executor
+            var finalAnswer = ""
+            do {
+                try await executor.run(request) { [weak self] event in
+                    if case .finished(let answer, _, _, _) = event { finalAnswer = answer }
+                    Task { @MainActor in self?.handle(event, for: id) }
+                }
+            } catch {
+                update(id) { $0.status = .failed; $0.answer = error.localizedDescription }
             }
-        } catch {
-            update(id) { $0.status = .failed; $0.answer = error.localizedDescription }
+            let cancelled = cards.first { $0.id == id }?.status == .cancelled
+            if lane == .light, !cancelled, finalAnswer.contains(ContextBuilder.escalateMarker) {
+                lane = .full
+                try? await Task.sleep(for: .milliseconds(100))
+                update(id) {
+                    $0.lane = "light→full"
+                    $0.status = .running
+                    $0.answer = ""
+                    $0.steps.append("Needs tools: escalated to full lane")
+                }
+                store.logRouting(["id": id, "escalated": true])
+                continue
+            }
+            break
         }
         executors[id] = nil
         // Let queued event updates land before persisting
@@ -125,20 +163,51 @@ final class AppState: ObservableObject {
         if let final = cards.first(where: { $0.id == id }) {
             store.save(final)
             store.appendLog(final)
+            savedIDs.insert(final.id)
         }
     }
 
     /// Headless pipeline test: `Shrike --selftest "<prompt>" [data dir]`. Prints the card JSON.
     static func runSelfTest(prompt: String, root: URL?) async {
         let state = AppState(store: root.map { Store(root: $0) } ?? Store())
+        let env = ProcessInfo.processInfo.environment
+        let saved = (state.model, state.laneMode)
+        defer { state.model = saved.0; state.laneMode = saved.1 }   // never change the app's settings
+        state.model = env["SHRIKE_MODEL"] ?? "default"
+        state.laneMode = env["SHRIKE_LANE"] ?? "auto"
         print("router:", state.routerStatus)
         print("claude:", state.claudeProblem ?? "ok (or not checked yet)")
         state.submit(prompt)
-        while state.cards.last?.isRunning == true { try? await Task.sleep(for: .milliseconds(200)) }
-        try? await Task.sleep(for: .milliseconds(400))
+        guard let id = state.cards.last?.id else { return }
+        while !state.savedIDs.contains(id) { try? await Task.sleep(for: .milliseconds(200)) }
         if let c = state.cards.last, let data = try? JSONEncoder.pretty.encode(c) {
             print(String(decoding: data, as: UTF8.self))
         }
+    }
+
+    static func looksLikeFollowUp(_ prompt: String) -> Bool {
+        let words = prompt.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        guard !words.isEmpty, words.count <= 12 else { return false }
+        let refs: Set<String> = ["it", "that", "this", "those", "these", "them", "one", "ones", "again", "more", "less",
+            "shorter", "longer", "funnier", "better", "simpler", "instead", "also", "too", "why", "first", "second",
+            "third", "last", "previous", "above", "same",
+            "das", "es", "dies", "diese", "diesen", "den", "dem", "nochmal", "noch", "mehr", "weniger", "kürzer",
+            "länger", "lustiger", "besser", "einfacher", "stattdessen", "auch", "warum", "wieso", "erste", "ersten",
+            "zweite", "zweiten", "dritte", "dritten", "letzte", "letzten", "vorherige", "oben", "gleiche"]
+        return words.contains { refs.contains($0) }
+    }
+
+    /// Route-only test: one prompt per stdin line, prints topic / lane / cards. No Claude calls.
+    static func runRouteTest() async {
+        let topics = [Topic.inbox]
+        while let line = readLine() {
+            let p = line.trimmingCharacters(in: .whitespaces)
+            guard !p.isEmpty else { continue }
+            let d = (try? await AppleRouter().route(prompt: p, hint: nil, topics: topics, candidates: []))
+            let fb = FallbackRouter.guessLane(p)
+            print("\(d?.lane.rawValue ?? "ERR")\tfallback=\(fb.rawValue)\t\(d?.topic ?? "")\t\(p)")
+        }
+
     }
 
     private func handle(_ event: ExecutorEvent, for id: String) {
@@ -147,10 +216,15 @@ final class AppState: ObservableObject {
             update(id) { $0.sessionID = session; $0.model = model }
         case .step(let line):
             update(id) { $0.steps.append(line) }
-        case .finished(let answer, let isError, let cost):
+        case .finished(let answer, let isError, let cost, let tokens):
+            if answer.contains(ContextBuilder.escalateMarker) {
+                update(id) { $0.costUSD += cost; $0.tokens += tokens }
+                return
+            }
             let (text, fields) = ContextBuilder.parseCard(from: answer)
             update(id) { c in
-                c.costUSD = cost
+                c.costUSD += cost
+                c.tokens += tokens
                 c.answer = text
                 if c.status == .cancelled { return }
                 c.status = isError ? .failed : .done
