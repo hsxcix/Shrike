@@ -47,4 +47,7 @@ Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUs
 - On-device engine: weak German rewrites, short English follow-ups can switch the language.
 - Full lane always ~37k tokens of Claude Code overhead; light lane ~5k (mostly
   ~/.claude/CLAUDE.md). Possible: include CLAUDE.md only when relevant.
+- Full lane may write anywhere (incl. ~/.claude/CLAUDE.md, which tells Claude to self-update).
+  User decided 2026-11-17: no deny rules/sandbox, editing other files is wanted. Don't re-propose
+  unless asked; light lane stays tool-free.
 - Not built yet: see ROADMAP.md (also policy.yaml).
