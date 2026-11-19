@@ -37,7 +37,7 @@ Design and roadmap: [ARCHITECTURE.md](ARCHITECTURE.md).
   If routing is still pending when you press Enter, wait for the preview and press Enter again.
 - Reply language detected on-device (NaturalLanguage), so German notes don't pull
   English prompts into German
-- Task cards, daily log, raw transcripts and routing decisions as plain files in `~/Shrike`
+- Task cards, daily log, raw transcripts and routing decisions as plain files in `~/Documents/Shrike`
 - Right-click a card: move to another topic (logged as router training signal),
   show transcript, copy answer, delete
 
@@ -77,10 +77,10 @@ override the settings for one selftest run without changing the app's settings.
 ```
 
 Routes one prompt per line (model, lane, topic) with Apple Intelligence, no Claude calls.
-Add a data dir (`--routetest ~/Shrike`) to route with that history and its few-shot examples.
+Add a data dir (`--routetest ~/Documents/Shrike`) to route with that history and its few-shot examples.
 `SHRIKE_ENGINE=local` runs a selftest fully on-device (no Claude usage).
 
-## Data (`~/Shrike`)
+## Data (`~/Documents/Shrike`)
 
 ```
 memory/core.md            extra facts for every task (~/.claude/CLAUDE.md loads anyway)

@@ -452,7 +452,7 @@ struct Toolbar: ToolbarContent {
         ToolbarItemGroup {
             choice(Self.modes, current: state.permissionMode, icon: "lock.shield", help: "Claude Code permission mode for new tasks") { state.permissionMode = $0 }
             Button { NSWorkspace.shared.open(state.store.root) } label: { Image(systemName: "folder") }
-                .help("Open ~/Shrike")
+                .help("Open ~/Documents/Shrike")
         }
     }
 

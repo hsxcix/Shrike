@@ -40,13 +40,13 @@ The follow-up eval includes the failure case "and the username?" in English and 
      answer goes along / same question for something else / continue the topic → summary
   - Runs while typing alongside general routing. The preview is refreshed when a newly
     finished card becomes the latest one.
-- [x] Log chip corrections to `~/Shrike/routing/*.jsonl` as labels
+- [x] Log chip corrections to `~/Documents/Shrike/routing/*.jsonl` as labels
 - [x] Route tests for follow-ups and standalone prompts in German and English. Run
   `zsh Tests/working-set.sh Tests/fixtures/follow-ups.tsv`.
 
 ## Phase 2: files and screenshots
 Drop, paste (⌘V) or drag into the input; no "attach to message" dialog.
-- [ ] Attachment chips in the input bar; files copied to `~/Shrike/files/YYYY/MM/`
+- [ ] Attachment chips in the input bar; files copied to `~/Documents/Shrike/files/YYYY/MM/`
 - [ ] Background analysis right on drop, on-device and free, before the user sends:
   - images/screenshots: Vision text recognition (OCR) + image classification,
     app/window name for screenshots when available
@@ -84,7 +84,7 @@ nodes; the next prompt pulls only the nodes it needs. The graph may grow as larg
 likes: the model never reads all of it, it enters via retrieval and follows links.
 
 **Node types** (plain Markdown files with front matter and `[[links]]`, Obsidian-compatible,
-in `~/Shrike/graph/`):
+in `~/Documents/Shrike/graph/`):
 - **Card** = source node (exists already). `result`, `decisions` and `open` are the raw
   material for facts. Prompt and answer stay together; a bare prompt carries little info.
 - **Fact** = one atomic statement, written by the model for the model. **English** by
@@ -115,7 +115,7 @@ Source node with a link, never as an uncited fact.
 - [ ] Working-set chips (Phase 1) also show graph nodes used, so context stays visible
 - [ ] Measure: answers with graph context vs. cards only, tokens per task
 
-**Later:** graph view (or just open `~/Shrike/graph` in Obsidian), import of existing notes
+**Later:** graph view (or just open `~/Documents/Shrike/graph` in Obsidian), import of existing notes
 and files as Source nodes, per-node "forget".
 
 ## Phase 5: beyond the window

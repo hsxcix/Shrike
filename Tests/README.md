@@ -16,10 +16,10 @@ All commands from the repo root after `swift build -c release`.
 | Full pipeline with fake Claude | `SHRIKE_CLAUDE=$PWD/Tests/fakeclaude .build/release/Shrike --selftest "prompt" /tmp/shrike-test`; args/prompt land in `/tmp/fakeclaude-last-*.txt` | none |
 | On-device engine | `SHRIKE_ENGINE=local .build/release/Shrike --selftest "prompt" /tmp/shrike-test` | none |
 | Real run (only when needed, prefer Haiku) | `SHRIKE_MODEL=haiku .build/release/Shrike --selftest "prompt" /tmp/shrike-test` | yes |
-| What the router learns per card (weights, corrected model/lane) | `.build/release/Shrike --learned [data dir]` (default ~/Shrike, read-only) | none |
+| What the router learns per card (weights, corrected model/lane) | `.build/release/Shrike --learned [data dir]` (default ~/Documents/Shrike, read-only) | none |
 | Model escalation with fake Claude | `SHRIKE_FAKE_STRONGER=1 SHRIKE_CLAUDE=$PWD/Tests/fakeclaude .build/release/Shrike --selftest "prompt" /tmp/shrike-test`; Haiku answers `[[SHRIKE_STRONGER]]`, models used land in `/tmp/fakeclaude-models.txt` | none |
 | Build + start without taking focus | `./build.sh --bg` | none |
 | Screenshot only the Shrike window (no focus) | `swiftc -O Tests/winid.swift -o /tmp/winid && screencapture -x -o -l $(/tmp/winid Shrike) /tmp/shrike.png` | none |
 
 Selftest env overrides (`SHRIKE_MODEL`, `SHRIKE_LANE`, `SHRIKE_ENGINE`) never change the
-app's own settings. Always pass a separate data dir so `~/Shrike` (real cards) stays untouched.
+app's own settings. Always pass a separate data dir so `~/Documents/Shrike` (real cards) stays untouched.

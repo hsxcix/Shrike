@@ -68,7 +68,7 @@ struct Lesson {
 
     /// `Shrike --learned [data dir]`: what the router learns from each card (read-only, free).
     static func printAll(root: URL?) {
-        let cards = Store(root: root ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Shrike"))
+        let cards = Store(root: root ?? Store.defaultRoot)
             .loadCards().sorted { $0.createdAt < $1.createdAt }
         for c in cards {
             guard let l = from(c, history: cards) else { continue }

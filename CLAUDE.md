@@ -6,7 +6,7 @@ Design and history: ARCHITECTURE.md. Plan: ROADMAP.md (working set, files, route
 ## What it is
 Chat-free macOS AI app: one input field, Apple Intelligence (on-device) routes each prompt
 (topic, earlier task cards as context, lane, Claude model), the user's own Claude Code CLI
-(`claude -p`, Claude Pro subscription) executes. History = task cards in `~/Shrike`, no chats.
+(`claude -p`, Claude Pro subscription) executes. History = task cards in `~/Documents/Shrike`, no chats.
 Vision: Shrike as the only interface (ask, get an answer; graph, web, models, Mac actions).
 Next big feature: knowledge graph from cards (facts in English, sourced), see ROADMAP Phase 4.
 Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUsageBar).
@@ -29,7 +29,7 @@ Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUs
   language detection (NaturalLanguage)
 - `Executor.swift`: `ClaudeCLIExecutor` (light/full flags, stream-json parsing)
 - `LocalExecutor.swift`: `AppleLocalExecutor` (on-device answers, "Apple Intelligence only")
-- `Store.swift` (files in ~/Shrike), `Models.swift` (TaskCard with tolerant decoding)
+- `Store.swift` (files in ~/Documents/Shrike), `Models.swift` (TaskCard with tolerant decoding)
 
 ## Build constraints
 - Only Command Line Tools, no Xcode: SwiftUI/FoundationModels macros are unavailable.
@@ -45,7 +45,7 @@ Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUs
   real runs only a few, Haiku, no Opus or full lane without reason. See Tests/README.md.
 - Restart the app for tests with `./build.sh --bg` (background, no focus); screenshot only
   the Shrike window via Tests/winid.swift. Plain `./build.sh` is for the user (comes to front).
-- Selftests always with a separate data dir; never touch the user's cards in ~/Shrike.
+- Selftests always with a separate data dir; never touch the user's cards in ~/Documents/Shrike.
 - No settings for lane or model: Apple Intelligence decides. Only the engine selector in the toolbar
   (Auto / Apple Intelligence only / Claude Haiku, Sonnet, Opus) and `@opus`/`@sonnet`/`@haiku`.
 - Commit with the attribution line, push to the private repo after each finished step.
@@ -54,7 +54,7 @@ Private repo github.com/hsxcix/Shrike, license all rights reserved (same as AIUs
 - Model choice: router picks the cheaper model when unsure; Haiku/Sonnet (router picks only)
   can answer `[[SHRIKE_STRONGER]]` before working to escalate one tier (card shows "Sonnet ↑").
   User wants learning fully automatic: no rating buttons or choices for the user.
-  Routing log (`~/Shrike/routing/*.jsonl`) is future training data (LoRA adapter).
+  Routing log (`~/Documents/Shrike/routing/*.jsonl`) is future training data (LoRA adapter).
 - On-device engine: weak German rewrites, short English follow-ups can switch the language.
 - Full lane always ~37k tokens of Claude Code overhead; light lane ~5k (mostly
   ~/.claude/CLAUDE.md). Possible: include CLAUDE.md only when relevant.

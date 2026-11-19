@@ -1,6 +1,6 @@
 import Foundation
 
-/// Plain-file storage in ~/Shrike. Everything is readable and rebuildable.
+/// Plain-file storage in ~/Documents/Shrike. Everything is readable and rebuildable.
 final class Store {
     let root: URL
     private let fm = FileManager.default
@@ -16,7 +16,11 @@ final class Store {
         return d
     }()
 
-    init(root: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Shrike")) {
+    /// Default data dir: visible user files, so ~/Documents (not hidden ~/Library).
+    static let defaultRoot = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Documents/Shrike")
+
+    init(root: URL = Store.defaultRoot) {
         self.root = root
         for dir in ["memory/topics", "cards", "log", "raw", "routing", "workspace"] {
             try? fm.createDirectory(at: root.appendingPathComponent(dir), withIntermediateDirectories: true)

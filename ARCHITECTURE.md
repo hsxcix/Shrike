@@ -156,7 +156,7 @@ Anthropic-approved subscription login if Shrike gets approval.
 ### 6. Memory (plain files, readable, backup-friendly)
 
 ```
-~/Shrike/                       (data, separate from the code in ~/Apps/Shrike)
+~/Documents/Shrike/             (data, separate from the code in ~/Apps/Shrike)
   memory/core.md                facts about the user
   memory/topics/<topic>.md      one file per topic
   cards/2026/11/17-03.json      task cards
@@ -251,4 +251,4 @@ at what, and let the router choose by task type, quality and cost.
 - Executor model choice per task (cheap vs. strong), decided by the router?
 - How to correct a wrong topic assignment (drag card to another topic → logged as
   training signal).
-- Sync across devices (iCloud Drive for `~/Shrike`?) or Mac only.
+- Sync across devices (iCloud Drive for `~/Documents/Shrike`?) or Mac only.
